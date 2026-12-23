@@ -4,6 +4,7 @@ const SOIL = { // dust amount, clod amount, share of stones, share of wood and l
   mud: { dust: 0.0, clods: 1.4, stones: 0.03, chips: 0.06 }, rock: { dust: 0.25, clods: 0.1, stones: 0.9, chips: 0.1 }, asphalt: { dust: 0.10, clods: 0, stones: 1, chips: 0 }, wood: { dust: 0.08, clods: 0, stones: 0, chips: 0 }, water: { dust: 0, clods: 0, stones: 0, chips: 0 },
 };
 const DUST = [0.215, 0.172, 0.142], SPRAY = [0.60, 0.57, 0.53], MUD = [0.30, 0.235, 0.18];
+const SMOKE = [0.66, 0.66, 0.70], HARD = { asphalt: 1, wood: 0.6 }; // burnt rubber
 const SOILED = { dirt: 0.45, mud: 0.7, litter: 0.3, gravel: 0.2, grass: 0.2 }; // how brown the spray gets
 const CLOD = 0, STONE = 1, DROP = 2, CHIP = 3;
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
@@ -15,9 +16,9 @@ const C = [0, 0, 0]; // colour of the puff that is being born
 export class WheelFx {
   constructor(spec) {
     this.half = [spec.tyreWidthFront / 2, spec.tyreWidthRear / 2]; this.radius = [spec.wheelRadiusFront, spec.wheelRadiusRear];
-    this.w = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, on: false, dust: 0, clod: 0, fine: 0 }));
+    this.w = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, on: false, dust: 0, clod: 0, fine: 0, smoke: 0 }));
   }
-  reset() { for (const w of this.w) { w.on = false; w.dust = w.clod = w.fine = 0; } }
+  reset() { for (const w of this.w) { w.on = false; w.dust = w.clod = w.fine = w.smoke = 0; } }
 
   /** out: { puffs, clods, crumbs, wheelP, wheelV }, wet 0..1 */
   update(dt, now, s, wet, r, out) {
@@ -48,6 +49,13 @@ export class WheelFx {
           out.puffs.add(x - tx * 0.25, y + 0.09 + 0.09 * r(), z - tz * 0.25, vx * (0.30 - 0.12 * k) + ux * 0.22 * k + (r() - 0.5) * spread, 0.15 + (0.35 + cloud) * (0.35 * r() + 1.0 * g * r()), vz * (0.30 - 0.12 * k) + uz * 0.22 * k + (r() - 0.5) * spread, born,
             0.8 + 0.7 * r() + 1.1 * cloud * r(), 0.38 + 0.20 * r(), (0.95 + 0.55 * veil + 0.60 * cloud) * (0.55 + 0.45 * r() + 0.45 * g), (0.030 * veil + 0.105 * cloud) * (0.4 + 1.1 * r()) * burst, r(), C, 2.3 - 0.7 * cloud);
         }
+      }
+
+      // Rubber that slides on asphalt burns: thick pale smoke that rolls away from the tyre and hangs over the street for a while.
+      const hot = clamp((slide - 2) / 7) * Math.min(1.2, load) * (rear ? 1 : 0.3) * (HARD[w.surface] || 0) * (1 - 0.55 * wet); l.smoke += dt * hot * 95;
+      while (l.smoke >= 1) {
+        l.smoke -= 1; const f = r(), x = l.x + (p[0] - l.x) * f + (r() - 0.5) * side * 1.6, z = l.z + (p[2] - l.z) * f + (r() - 0.5) * side * 1.6, y = l.y + (p[1] - l.y) * f;
+        out.puffs.add(x - tx * 0.2, y + 0.10 + 0.12 * r(), z - tz * 0.2, vx * 0.20 + ux * 0.16 + (r() - 0.5) * 2.2, 0.5 + 1.5 * r() * r(), vz * 0.20 + uz * 0.16 + (r() - 0.5) * 2.2, now - dt * (1 - f), 1.1 + 1.5 * r(), 0.30 + 0.18 * r(), 1.7 + 1.5 * r(), (0.10 + 0.20 * hot) * (0.45 + 0.9 * r()), r(), SMOKE, 1.7);
       }
 
       // Bodies: the tread rips clods loose and throws them along its own way over the ground.

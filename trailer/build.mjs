@@ -1,0 +1,5 @@
+// The film version of the game: the same code plus dev/film.js.   node trailer/build.mjs <folder of the game> <out.html>
+import fs from 'node:fs'; import path from 'node:path'; const [root, out] = process.argv.slice(2).map(p => path.resolve(p));
+const { ESBUILD } = await import(path.join(root, 'tools/server.mjs')), esbuild = await import(path.join(root, 'node_modules/esbuild/lib/main.js')); const r = await esbuild.build({ ...ESBUILD, absWorkingDir: root, entryPoints: [path.join(root, 'dev/film.js')], format: 'iife', minify: true, legalComments: 'none' });
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'), world = fs.readFileSync(path.join(root, '.cache/world.small')).toString('base64'), page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), mark = '<script type="module" src="/src/main.js"></script>'; if (!page.includes(mark)) throw new Error('script tag not found');
+fs.writeFileSync(out, page.replace(mark, () => `<script type="text/plain" id="world-data">${world}</script>\n<script>${js}</script>`)); console.log(out, (fs.statSync(out).size / 1e6).toFixed(2), 'MB');

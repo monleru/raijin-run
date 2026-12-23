@@ -26,7 +26,7 @@ export const G = {
   // the car darkens the ground below it (soft box occluder)
   uCarInv: v(new THREE.Matrix4()), uCarOn: v(0), uSight: v(new THREE.Vector4()),
   // weather
-  uWet: v(0), uWind: v(new THREE.Vector4(0.8, 0.6, 0.5, 0.7)), // dir xz, strength, gust speed
+  uWet: v(0), uGloss: v(0) /* how much the lanes mirror, a film of water after the rain */, uWind: v(new THREE.Vector4(0.8, 0.6, 0.5, 0.7)), // dir xz, strength, gust speed
   uFogDensity: v(0.002), uFogHeight: v(40), uFogCol: v(new THREE.Vector3(0.5, 0.55, 0.6)), uFogBase: v(0),
   uHeadPos: v([new THREE.Vector3(), new THREE.Vector3()]), uHeadDir: v(new THREE.Vector3(0, 0, 1)), uHeadCol: v(new THREE.Vector3(0, 0, 0)),
   uBrakePos: v(new THREE.Vector3()), uBrakeCol: v(new THREE.Vector3(0, 0, 0)),

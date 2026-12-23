@@ -11,25 +11,40 @@ float dirtMask(vec3 p,vec3 n){ // a clean car only carries fine dust along its l
   float m=low*.75+wf*smoothstep(.75,.2,p.y)*.6+tail*.5; float g=vnoise3(p*vec3(9.,14.,7.))*.6+vnoise3(p*vec3(41.,55.,37.))*.4; return max(dust,saturate(m*1.5*spray-(1.-g)*.75)*.85); }
 void addDirt(inout Surface s,vec3 p,vec3 n,float k){ float d=dirtMask(p,n)*k; s.albedo=mix(s.albedo,vec3(.115,.082,.055),d); s.metallic*=1.-d; s.roughness=mix(s.roughness,.92,d); s.clearcoat*=1.-min(1.,d*1.35); s.f0=mix(s.f0,.03,d); }
 `;
+const DENTED = new Set(['paint', 'carbon', 'blackPlastic', 'chrome']);
+// Bent metal shows its folds, and where it was hit the paint is scraped off down to primer and bare steel.
+const CRUMPLE = /* glsl */`
+void surface(inout Surface s){ metal(s); if(vDent<=.004) return;
+  vec3 g=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(g,s.normal)<0.) g=-g; s.normal=normalize(mix(s.normal,g,.75*smoothstep(.0,.35,vDent))); s.ccNormal=s.normal;
+  float n=vnoise3(vOP*vec3(7.,11.,7.)), st=vnoise3(vOP*vec3(120.,150.,11.)+n*2.), fl=vnoise3(vOP*vec3(38.,46.,38.)), e=vDent+(n-.5)*.35;
+  float scar=smoothstep(.50,.57,e*.60+st*.30*step(.02,vDent)+fl*.10), bare=smoothstep(.66,.71,e*.60+st*.34)*smoothstep(.25,.5,vDent);
+  s.albedo=mix(s.albedo,vec3(.030,.028,.026),scar); s.albedo=mix(s.albedo,vec3(.15,.155,.165),bare); s.metallic=mix(s.metallic*(1.-scar),1.,bare); s.roughness=mix(s.roughness,.62,scar); s.clearcoat*=1.-scar; s.ao*=1.-.35*vDent; }`;
 export function createCarMaterials(engine, { hair = true } = {}) {
-  const u = { uDirt: { value: 0.35 }, uPaint: { value: new THREE.Color(0.012, 0.0175, 0.019) }, uFlake: { value: new THREE.Color(0.105, 0.13, 0.145) }, uRim: { value: new THREE.Color(0.215, 0.200, 0.190) }, uPaintMetal: { value: 0.8 }, uBrake: { value: 0 }, uLights: { value: 1 }, uEnv: engine.probe.uEnv };
+  const u = { uDirt: { value: 0.35 }, uPaint: { value: new THREE.Color(0.012, 0.0175, 0.019) }, uFlake: { value: new THREE.Color(0.105, 0.13, 0.145) }, uRim: { value: new THREE.Color(0.215, 0.200, 0.190) }, uPaintMetal: { value: 0.8 }, uStripe: { value: new THREE.Vector4(0.62, 0.60, 0.54, 0) }, uBrake: { value: 0 }, uDent: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uDentDir: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uDents: { value: 0 }, uLights: { value: 1 }, uEnv: engine.probe.uEnv };
   const mk = (name, surface, o = {}) => createMaterial({
     name: 'car:' + name, dynamic: true, side: o.side || 'double', probe: false, blend: o.blend, shadow: o.shadow,
-    uniforms: { uDirt: u.uDirt, uPaint: u.uPaint, uFlake: u.uFlake, uRim: u.uRim, uPaintMetal: u.uPaintMetal, uBrake: u.uBrake, uLights: u.uLights, uEnv: u.uEnv },
-    uniformsGLSL: 'uniform vec3 uPaint,uFlake,uRim; uniform float uPaintMetal,uBrake,uLights; ', varyings: 'vec3 vOP; vec3 vON;', vertex: `void vertexObject(inout Vertex v){
+    uniforms: { uDirt: u.uDirt, uPaint: u.uPaint, uFlake: u.uFlake, uRim: u.uRim, uPaintMetal: u.uPaintMetal, uStripe: u.uStripe, uDent: u.uDent, uDentDir: u.uDentDir, uDents: u.uDents, uBrake: u.uBrake, uLights: u.uLights, uEnv: u.uEnv },
+    uniformsGLSL: 'uniform vec3 uPaint,uFlake,uRim; uniform vec4 uStripe,uDent[8],uDentDir[8]; uniform int uDents; uniform float uPaintMetal,uBrake,uLights; ', varyings: 'vec3 vOP; vec3 vON; float vDent;', vertex: `void vertexObject(inout Vertex v){
       // The corners of the tail are cut upwards behind the rear wheels, so the tyres are seen from the chase camera.
       if(v.pos.z<-1.78) v.pos.y+=.135*smoothstep(.64,.80,abs(v.pos.x))*smoothstep(-1.78,-2.06,v.pos.z)*smoothstep(.56,.24,v.pos.y);
-      vOP=v.pos; vON=v.nrm; }` + (o.vertex || ''),
-    defines: { ENV_IS_PROBE: 1, ...(o.defines || {}) }, surface: LIB.replace('uniform mat4 uCarM;', '') + surface,
+      vOP=v.pos; vON=v.nrm; vDent=0.;
+      // Dents: the metal is pushed along the hit, folded by a coarse noise, and sinks most in the middle. Wheels turn in their own space, far away from any dent.
+      for(int i=0;i<uDents;i++){ vec3 d=v.pos-uDent[i].xyz; float k=dot(d,d)/(uDent[i].w*uDent[i].w); if(k<1.){ float w=(1.-k)*(1.-k), n=vnoise3(vOP*vec3(8.,10.,8.)+float(i)*3.7)-.5, m=vnoise3(vOP*vec3(19.,23.,19.)+float(i)*9.1)-.5; v.pos+=uDentDir[i].xyz*uDentDir[i].w*w*(1.+n*1.3)+vec3(n+m*.6,m*.5-.6*n,n-m*.5)*uDentDir[i].w*sqrt(w)*.8; vDent=max(vDent,w*smoothstep(.02,.10,uDentDir[i].w)); } } }` + (o.vertex || ''),
+    defines: { ENV_IS_PROBE: 1, ...(o.defines || {}) }, surface: LIB.replace('uniform mat4 uCarM;', '') + (DENTED.has(name) ? surface.replace(/void surface\(inout Surface s\)\{/, 'void metal(inout Surface s){') + CRUMPLE : surface),
   });
   const cc = { defines: { CLEARCOAT: 1 } }, THICK = 'vec3 vertexWorld(vec3 wp,Vertex v,float t){ return wp+normalize(mat3(modelMatrix)*v.nrm)*clamp(distance(wp,uCam)*.0012-.0025,0.,.014); }';
   const simple = (name, albedo, rough, metal = 0, extra = '', o = {}) => mk(name, `void surface(inout Surface s){ s.albedo=${albedo}; s.roughness=${rough}; s.metallic=${metal.toFixed(2)}; ${extra} }`, o);
   const M = {
     paint: mk('paint', `
+      float band(float x,float a,float b){ float w=max(fwidth(x),.0008); return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
+      float stripes(vec3 p,vec3 n,float kind){ float side=smoothstep(.35,.6,abs(n.x))*step(.62,abs(p.x)), q=p.z-p.y*.75;
+        if(kind<1.5) return band(abs(p.x),.055,.235)*(1.-side);
+        return max(band(p.x,.16,.50)*(1.-side)*step(-.2,p.z),side*step(-.95,p.z)*max(band(q,-.62,-.30),max(band(q,-.24,-.12),band(q,-.07,-.02)))); }
       void surface(inout Surface s){ vec3 N=s.normal; float nv=saturate(dot(N,normalize(uCam-vWP))); float dist=distance(uCam,vWP);
         // metal flakes: tiny tilted mirrors, only resolved close up, otherwise they widen the base lobe
         vec3 c=floor(vOP*900.); vec3 r=vec3(hash13(c),hash13(c+7.),hash13(c+19.))-.5; float near=smoothstep(3.4,.7,dist);
         s.normal=normalize(N+r*.16*near); s.albedo=mix(uPaint*mix(.62,1.,smoothstep(.05,.35,luma(uPaint))),uFlake,.028+.105*pow(nv,3.))*(1.+near*.9*(hash13(c+3.)-.4)); s.metallic=uPaintMetal; s.roughness=mix(.44,.36,near);
+        if(uStripe.w>.5){ float m=stripes(vOP,vON,uStripe.w); s.albedo=mix(s.albedo,uStripe.rgb,m); s.metallic*=1.-m; s.normal=normalize(mix(s.normal,N,m)); }
         // clearcoat with a hint of orange peel
         vec3 q=vOP*62.; vec3 peel=vec3(vnoise3(q),vnoise3(q+31.),vnoise3(q+67.))-.5; s.ccNormal=normalize(N+peel*.0045); s.clearcoat=1.; s.ccRough=.018;
         if(uWet>.35){ // beads of water

@@ -12,8 +12,8 @@ export const WEATHER = {
   sonne:    { sun: dir(-118, 46), sunCol: V(15.0, 12.8, 9.4), sunSoft: 0.05, zenith: V(0.40, 0.60, 1.00), horizon: V(1.12, 1.20, 1.26), glow: V(2.3, 1.9, 1.3), cloud: 0.42, cloudCol: V(1.9, 1.85, 1.78), cloudDark: V(0.72, 0.78, 0.88), fog: 0.0019, fogH: 16, fogCol: V(0.60, 0.74, 0.80), wet: 0.05, exposure: 1.2, wind: 0.5, night: 0 },
   golden:   { sun: dir(62, 24), sunCol: V(15.5, 9.0, 4.0), sunSoft: 0.05, zenith: V(0.58, 0.68, 0.88), horizon: V(1.55, 1.08, 0.66), glow: V(3.8, 2.1, 0.9), cloud: 0.42, cloudCol: V(1.9, 1.32, 0.88), cloudDark: V(0.60, 0.53, 0.53), fog: 0.0014, fogH: 18, fogCol: V(0.98, 0.84, 0.66), wet: 0.0, exposure: 1.10, wind: 0.45, night: 0 },
   nebel:    { sun: dir(-50, 24), sunCol: V(3.6, 3.2, 2.7), sunSoft: 0.14, zenith: V(0.8, 0.9, 1.02), horizon: V(1.05, 1.08, 1.08), glow: V(0.9, 0.8, 0.6), cloud: 0.85, cloudCol: V(1.05, 1.06, 1.08), cloudDark: V(0.75, 0.79, 0.84), fog: 0.020, fogH: 14, fogCol: V(0.78, 0.84, 0.88), wet: 0.35, exposure: 0.95, wind: 0.15, night: 0 },
-  regen:    { sun: dir(20, 55), sunCol: V(0.22, 0.23, 0.25), sunSoft: 0.4, zenith: V(0.50, 0.56, 0.64), horizon: V(0.62, 0.67, 0.72), glow: V(0, 0, 0), cloud: 1.0, cloudCol: V(0.64, 0.70, 0.78), cloudDark: V(0.32, 0.36, 0.42), fog: 0.0075, fogH: 40, fogCol: V(0.42, 0.48, 0.53), wet: 1.0, exposure: 1.25, wind: 0.95, night: 0 },
-  nacht:    { sun: dir(-40, 38), sunCol: V(0.085, 0.115, 0.17), sunSoft: 0.06, zenith: V(0.012, 0.020, 0.042), horizon: V(0.022, 0.032, 0.055), glow: V(0.05, 0.06, 0.08), cloud: 0.35, cloudCol: V(0.045, 0.055, 0.075), cloudDark: V(0.010, 0.013, 0.02), fog: 0.004, fogH: 20, fogCol: V(0.016, 0.022, 0.034), wet: 0.1, exposure: 2.3, wind: 0.3, night: 1 },
+  regen:    { sun: dir(20, 55), sunCol: V(0.22, 0.23, 0.25), sunSoft: 0.4, zenith: V(0.50, 0.56, 0.64), horizon: V(0.62, 0.67, 0.72), glow: V(0, 0, 0), cloud: 1.0, cloudCol: V(0.64, 0.70, 0.78), cloudDark: V(0.32, 0.36, 0.42), fog: 0.0075, fogH: 40, fogCol: V(0.42, 0.48, 0.53), wet: 1.0, exposure: 1.25, wind: 0.95, night: 0, gloss: 0.8 },
+  nacht:    { sun: dir(-40, 38), sunCol: V(0.085, 0.115, 0.17), sunSoft: 0.06, zenith: V(0.012, 0.020, 0.042), horizon: V(0.022, 0.032, 0.055), glow: V(0.05, 0.06, 0.08), cloud: 0.35, cloudCol: V(0.045, 0.055, 0.075), cloudDark: V(0.010, 0.013, 0.02), fog: 0.004, fogH: 20, fogCol: V(0.016, 0.022, 0.034), wet: 0.45, exposure: 2.3, wind: 0.3, night: 1, gloss: 1.5 },
 };
 
 export const SKY_GLSL = /* glsl */`
@@ -52,7 +52,7 @@ export class Sky {
   apply(renderer, preset) {
     const p = typeof preset === 'string' ? WEATHER[preset] : preset; this.preset = p; const u = this.u;
     u.uZenith.value.copy(p.zenith); u.uHorizon.value.copy(p.horizon); u.uGlow.value.copy(p.glow); u.uCloudCol.value.copy(p.cloudCol); u.uCloudDark.value.copy(p.cloudDark); u.uCloud.value = p.cloud; u.uNight.value = p.night;
-    G.uSunDir.value.copy(p.sun).normalize(); G.uSunCol.value.copy(p.sunCol); G.uSunSoft.value = p.sunSoft; G.uFogDensity.value = p.fog; G.uFogHeight.value = p.fogH; G.uFogCol.value.copy(p.fogCol); G.uWet.value = p.wet; G.uWind.value.z = p.wind;
+    G.uSunDir.value.copy(p.sun).normalize(); G.uSunCol.value.copy(p.sunCol); G.uSunSoft.value = p.sunSoft; G.uFogDensity.value = p.fog; G.uFogHeight.value = p.fogH; G.uFogCol.value.copy(p.fogCol); G.uWet.value = p.wet; G.uGloss.value = p.gloss || 0; G.uWind.value.z = p.wind;
     this.pass.u.uPack.value = 0; for (let f = 0; f < 6; f++) { this.pass.u.uFace.value = f; this.pass.render(renderer, this.small, f); }
     this.projectSH(renderer); this.pass.u.uPack.value = 1;
     for (let f = 0; f < 6; f++) { this.pass.u.uFace.value = f; this.pass.render(renderer, this.cube, f); }

@@ -22,9 +22,9 @@ void main(){
   vec2 front=vAxis.xy, side=vec2(front.y,-front.x); l.xz+=side*clamp(-dot(l.xz,side),-vAxis.z,vAxis.z); // a row of windows is a line of light
   float d2=dot(l,l), d=sqrt(d2), flat2=max(length(l.xz),.05), c=-dot(l.xz,front)/flat2, steep=l.y/flat2;
   float beam=vAxis.w>.5?smoothstep(-.02,.40,c):.22+.78*smoothstep(.35,.92,abs(c)); // windows shine to the front, fire boxes to front and back
-  if(vAxis.w<.5) beam*=smoothstep(2.7,1.5,steep)*smoothstep(-1.1,-.4,steep); // roof and pedestal of the lantern are in the way
-  float e=vShape.x*vShape.x/(d2+.06)*clamp(dot(octDec(texelFetch(tPre,q,0).xy),l)/d*.88+.12,0.,1.)*beam*smoothstep(vShape.y,vShape.y*.35,d)*smoothstep(vShape.z,vShape.z*1.5+.001,flat2);
-  o=vec4(vec3(1.,.50,.17)*e*vPow*uStrength,1.);
+  if(vShape.w>7.5) beam=1.; else if(vAxis.w<.5) beam*=smoothstep(2.7,1.5,steep)*smoothstep(-1.1,-.4,steep); // roof and pedestal of the lantern are in the way
+  float e=vShape.x*vShape.x/(d2+(vShape.w>.5?2.2:.06))*clamp(dot(octDec(texelFetch(tPre,q,0).xy),l)/d*.88+.12,0.,1.)*beam*smoothstep(vShape.y,vShape.y*.35,d)*smoothstep(vShape.z,vShape.z*1.5+.001,flat2);
+  float hue=mod(vShape.w,8.); vec3 tone=hue<.5?vec3(1.,.50,.17):hue<1.5?vec3(1.,.16,.52):hue<2.5?vec3(.16,.55,1.):vec3(.95,.78,.52); o=vec4(tone*e*vPow*uStrength,1.);
 }`;
 
 export class GlowPools {
@@ -35,7 +35,7 @@ export class GlowPools {
   build() {
     if (!this.lights.length) return;
     const g = new THREE.InstancedBufferGeometry(), at = (size, f) => new THREE.InstancedBufferAttribute(new Float32Array(this.lights.flatMap(f)), size); g.setAttribute('position', new THREE.IcosahedronGeometry(1, 1).attributes.position);
-    g.setAttribute('iPos', at(4, l => [l.x, l.y, l.z, l.r])); g.setAttribute('iAxis', at(4, l => [Math.sin(l.rot), Math.cos(l.rot), l.half, +l.windows])); g.setAttribute('iShape', at(4, l => [l.h, l.r, l.core, 0]));
+    g.setAttribute('iPos', at(4, l => [l.x, l.y, l.z, l.r])); g.setAttribute('iAxis', at(4, l => [Math.sin(l.rot), Math.cos(l.rot), l.half, +l.windows])); g.setAttribute('iShape', at(4, l => [l.h, l.r, l.core, (l.hue || 0) + (l.down ? 8 : 0)]));
     this.power = at(1, l => [l.power]); this.power.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPower', this.power); g.instanceCount = this.lights.length;
     const material = new THREE.RawShaderMaterial({ name: 'glow', glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });
     this.mesh = new THREE.Mesh(g, material); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = -10; this.mesh.onBeforeRender = r => this.readScene(r); this.engine.addTransparent(this.mesh);

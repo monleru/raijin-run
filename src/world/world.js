@@ -5,6 +5,7 @@ import { createLayout } from './layout.js';
 import { TREE_SPECS, SPECIES } from './layout/scatter.js';
 import { createTerrain, prepareTerrain, buildConifers, buildBroadleaf, buildPlants, buildProps, buildRocks } from './parts.js';
 import { createGates } from './gates.js';
+import { createNameSign } from './namesign.js';
 import { createCascade } from './cascade.js';
 import { createWater } from './water.js';
 import { loadBaked } from './baked.js';
@@ -81,20 +82,22 @@ export async function createWorld(engine, progress = () => {}) {
   const gates = createGates(engine, layout), C = layout.creek, brook = { near: 0, x: 0, z: 0 };
   await step(0.93, 'Light between the leaves'); engine.bakeVisibility(new Float32Array(crowns));
 
-  // where the car waits in the menu: on the start lane, looking at the junction with the notice board
-  const home = { x: 2.2, z: 40, heading: Math.PI }, world = {
-    layout, terrain, props, gates, home, freeStart: onLane(layout, 5, 92, Math.PI),
+  // where the car waits: under the paper lanterns for the title, on Neon Street in the menu, at the head of Lantern Street for free drive
+  const sign = createNameSign(engine, layout, onLane(layout, 156.5, 174, 0)); // looks north, towards the menu and everybody who comes down Neon Street
+  const home = onLane(layout, 154, 204, Math.PI), world = {
+    layout, terrain, props, gates, sign, home, front: onLane(layout, 109, 92, 0), freeStart: onLane(layout, 101, 58, 0),
     medals: Object.fromEntries(layout.routes.map(r => [r.id, medals(r)])),
-    update(camera, dt, t) { terrain.update(camera, dt); props.update?.(dt, { time: t, camera }); },
+    update(camera, dt, t) { terrain.update(camera, dt); props.update?.(dt, { time: t, camera }); sign.light(engine.sky.preset?.night ?? 0); },
     setNight(v) { props.setNight?.(v); },
     /** fraction of the way from a to b that is free of ground and trunks */
     collideCamera: (() => { const o = {}; return (a, b) => { const n = 5; for (let i = 2; i <= n; i++) { const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, h = layout.collide(x, z, 0.16, o); if (h && h.depth > 0 && layout.terrainAt(x, z) + 5 > a.y) return Math.max(0.42, k - 0.24); } return 1; }; })(),
     /** Closeness of the creek 0..1 and where it is, for the sound. */
     creekNear(x, z) { let b = 1e9, k = 0; for (let i = 0; i < C.n; i += 4) { const d = (C.x[i] - x) ** 2 + (C.z[i] - z) ** 2; if (d < b) { b = d; k = i; } } brook.near = Math.max(0, 1 - Math.sqrt(b) / 46) ** 2; brook.x = C.x[k]; brook.z = C.z[k]; if (C.fall) { const f = Math.max(0, 1 - Math.hypot(C.fall.x - x, C.fall.z - z) / 85) ** 1.4; if (f > brook.near * 0.5) { brook.near = Math.max(f, brook.near); brook.x = C.fall.x; brook.z = C.fall.z; } } return brook; }, // the waterfall carries farther than the creek
-    forestAt: (x, z) => { const zn = layout.zoneAt(x, z); return zn === 'clearing' || zn?.name === 'clearing' ? 0.3 : 0.85; },
+    forestAt: (x, z) => { if (x > 22 && x < 190 && z > -14 && z < 300) return 0.3; // between the houses of the town
+      const zn = layout.zoneAt(x, z); return zn === 'clearing' || zn?.name === 'clearing' ? 0.3 : 0.85; },
     placeName: (x, z) => { const r = layout.nearestRoad(x, z); return r && (r.dist ?? r.edge ?? 0) < 12 ? r.road?.name?.replace(/^Gabelung.*/, 'Old Fork') : null; },
   };
   return world;
 }
-/** Goals. lapSeconds is the time of a perfect run, a careful keyboard driver (or the test bot) needs about 1.37 times as long. */
-function medals(r) { const t = r.lapSeconds, k = v => Math.round(r.lengthM * v / 1000) * 1000; return { time: { gold: Math.round(t * 1.34), silver: Math.round(t * 1.52), bronze: Math.round(t * 1.85) }, drift: { gold: k(22), silver: k(13), bronze: k(6) } }; }
+/** Goals. lapSeconds is the time of a perfect run, a careful keyboard driver (or the test bot) needs about 1.37 times as long, with nitro about 1.32. */
+function medals(r) { const t = r.lapSeconds, k = v => Math.round(r.lengthM * v / 1000) * 1000; return { time: { gold: Math.round(t * 1.30), silver: Math.round(t * 1.47), bronze: Math.round(t * 1.8) }, drift: { gold: k(22), silver: k(13), bronze: k(6) } }; }

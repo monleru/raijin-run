@@ -22,17 +22,19 @@ export function createCar(engine, set) {
     const by = new Map(); for (const p of parts || []) { const k = TINTS[p.tint] || (M[p.material] ? p.material : 'dark'); if (moving(p)) { add(parent, k, plain(p.geometry), flags).userData.alone = true; continue; } if (!by.has(k)) by.set(k, []); by.get(k).push(plain(p.geometry)); }
     for (const [k, list] of by) add(parent, k, list.length > 1 ? mergeGeometries(list, false) : list[0], flags);
   };
-  const driver = new THREE.Group(), cockpit = body; body.add(driver); attach(body, [...set.body, ...(set.interior || [])]); attach(driver, set.driver);
+  const driver = new THREE.Group(), cockpit = body, cabin = new THREE.Group(), skins = new Map(); body.add(driver, cabin); attach(cabin, set.interior); attach(driver, set.driver);
+  const dress = (name, parts) => { const s = new THREE.Group(); s.name = 'skin:' + name; attach(s, parts); body.add(s); skins.set(name, s); return s; }; let skin = dress(set.skin || 'b', set.body);
   let steer = null; if (set.steeringWheel) { steer = new THREE.Group(); steer.position.set(...set.steeringWheel.pivot); attach(steer, set.steeringWheel.parts); steer.userData.axis = new THREE.Vector3(...set.steeringWheel.axis).normalize(); body.add(steer); }
   const wheels = set.wheels.map(w => { const hub = new THREE.Group(), spin = new THREE.Group(); hub.position.set(...w.position); hub.add(spin); attach(spin, w.spin); attach(hub, w.fixed); root.add(hub); return { hub, spin, rest: hub.position.clone(), was: new THREE.Matrix4(), angle: 0 }; });
   const rig = set.driver?.some(p => p.name === 'driver-pullover') ? createDriverRig(set.driver) : null; let look = 0, turn = 0, odd = false;
   // Depth and shadow only need the shape, so everything that moves together is drawn there in one go instead of once per material.
   const own = new Set(['lightWhite', 'lightRed', 'lightRedOff', 'glass', 'lens']);
-  for (const p of [body, driver, steer, ...wheels.flatMap(w => [w.hub, w.spin])]) {
-    if (!p) continue; const list = p.children.filter(m => m.isMesh && !m.userData.alone && !own.has(m.name) && m.userData.mats.pre && m.userData.mats.shadow); if (list.length < 2) continue;
+  const shell = p => {
+    if (!p) return; const list = p.children.filter(m => m.isMesh && !m.userData.alone && !own.has(m.name) && m.userData.mats.pre && m.userData.mats.shadow); if (list.length < 2) return;
     const m = new THREE.Mesh(mergeGeometries(list.map(x => x.geometry), false)); m.name = 'shell'; m.frustumCulled = false; applyMaterial(m, M.shell, { probe: false }); m.userData.mats = { pre: M.shell.pre, shadow: M.shell.shadow }; m.material = M.shell.pre; m.userData.cascades = [0]; m.userData.only = LAYER.PRE; p.add(m);
     for (const x of list) { x.userData.mats = { main: x.userData.mats.main }; x.userData.castShadow = false; x.userData.only = LAYER.LIT; }
-  }
+  };
+  for (const p of [skin, cabin, driver, steer, ...wheels.flatMap(w => [w.hub, w.spin])]) shell(p);
   engine.addMesh(root);
   const all = []; root.traverse(o => { if (o.isMesh) all.push(o); });
   const spinM = new THREE.Matrix4(), tmp = new THREE.Vector3(), hl = [new THREE.Vector3(0.62, 0.60, 2.05), new THREE.Vector3(-0.62, 0.60, 2.05)];
@@ -64,6 +66,16 @@ export function createCar(engine, set) {
     },
     setPaint({ srgb, flake, metal }) { u.uPaint.value.set(srgb).multiplyScalar(0.8); u.uFlake.value.set(flake); u.uPaintMetal.value = metal; },
     setRim(srgb) { u.uRim.value.set(srgb); },
+    /** Changes the bodywork. build() makes the parts on the first visit, after that the body is kept. Returns true if it was another one before. */
+    setSkin(name, build) {
+      if (skins.get(name) === skin) return false; skin.visible = false;
+      if (!skins.has(name)) { const s = dress(name, build()); shell(s); engine.addMesh(s, body); }
+      skin = skins.get(name); skin.visible = true; root.updateMatrixWorld(true); skin.traverse(m => m.userData.prevMatrix?.copy(m.matrixWorld)); return true;
+    },
+    /** Dents from game/damage.js. */
+    setDents(list) { u.uDents.value = list.length; list.forEach((d, i) => { u.uDent.value[i].set(d.x, d.y, d.z, d.radius); u.uDentDir.value[i].set(d.nx, d.ny, d.nz, d.depth); }); },
+    /** Racing stripes. kind: 0 none, 1 a pair along the car, 2 a wide one on the bonnet and slashes on the sides. */
+    setStripes(kind, dark) { u.uStripe.value.set(...(dark ? [0.012, 0.013, 0.014] : [0.62, 0.60, 0.54]), kind); },
   };
   return car;
 }

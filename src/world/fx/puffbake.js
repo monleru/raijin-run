@@ -45,10 +45,13 @@ export const PUFF_VARYINGS = `
 `;
 export const PUFF_VERTEX = /* glsl */`
 void sunSplit(vec3 L,vec3 axis,vec3 c,inout vec3 p,inout vec3 n){ float d=dot(L,axis); if(d>0.) p+=c*d; else n-=c*d; }
+uniform samplerCube uAround; uniform float uAroundLight;
+/** Neon signs and windows: what the mirror around the car sees in this direction, very blurred. */
+vec3 around(vec3 d){ if(uAroundLight<=0.) return vec3(0.); vec3 c=textureLod(uAround,d,4.6).rgb; return min(c/max(1.-max(c.r,max(c.g,c.b)),.02),vec3(3.))*uAroundLight; }
 /** r, u, f: right, up and towards the viewer. Returns the air at the place. */
 Air puffFrame(vec3 wp,vec3 r,vec3 u,vec3 f){
   Air a=airAt(wp); vec3 lamp=lampsAt(wp)*.8;
-  vPx=ambientFrom(a,r)+lamp; vNx=ambientFrom(a,-r)+lamp; vPy=ambientFrom(a,u)+lamp; vNy=ambientFrom(a,-u)+lamp; vPz=ambientFrom(a,f)+lamp; vNz=ambientFrom(a,-f)+lamp;
+  vPx=ambientFrom(a,r)+around(r)+lamp; vNx=ambientFrom(a,-r)+around(-r)+lamp; vPy=ambientFrom(a,u)+around(u)+lamp; vNy=ambientFrom(a,-u)+around(-u)+lamp; vPz=ambientFrom(a,f)+around(f)+lamp; vNz=ambientFrom(a,-f)+around(-f)+lamp;
   // The six light maps carry the sun as well: split it over the axes, stronger when looking towards it.
   float mu=dot(-f,uSunDir); vec3 sun=uSunCol*a.sun*(phaseHG(mu,.55)*2.2+.06)*3.; vec3 L=uSunDir;
   sunSplit(L,r,sun,vPx,vNx); sunSplit(L,u,sun,vPy,vNy); sunSplit(L,f,sun,vPz,vNz); return a;

@@ -8,6 +8,8 @@ export function entry(label, onclick, { cls = 'entry', focus, ...props } = {}) {
   el._focus = focus;
   return el;
 }
+/** The same entry for a page outside the game. A plain link: the frame of a claude.ai page lets nothing else out. */
+export function linkEntry(label, href) { return h('a.entry', { href, target: '_blank', rel: 'noopener', 'data-f': true, draggable: 'false' }, h('span', {}, label)); }
 
 /**
  * Thin slider. Pointer drag or arrows, one step per press.

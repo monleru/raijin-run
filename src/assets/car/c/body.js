@@ -172,7 +172,7 @@ function diffuser(bag, R, at) {
     bag.flat('carbon', [...[-1, 1].map(s => side.map(([y, q]) => [x + s * w, y, q])), ...[0, 1, 2].map(i => [[x - w, ...side[i]], [x + w, ...side[i]], [x + w, ...side[i + 1]], [x - w, ...side[i + 1]]])], mirror);
   }
   plate(bag, face(0, .43)[2] - .012, face(0, .29)[2] - .006);
-  badge(bag, (u, v) => at(u, .665 + v), .062); lettering(bag, (u, v) => at(u, .588 + v), 'HAYATE', .0125);
+  badge(bag, (u, v) => at(u, .665 + v), .062); lettering(bag, (u, v) => at(u, .588 + v), 'TANUKI', .0125);
 }
 
 /** Number plate with an invented number. */
@@ -196,7 +196,8 @@ function badge(bag, on, size, { mat = 'emblem', mirror = false } = {}) {
 
 /** Script of thin raised strokes, centred on on(0, 0). Letters read from behind the car, where +x points to the left. */
 function lettering(bag, on, text, h) {
-  const strokes = { H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], A: [[0, 0, .5, 1], [.5, 1, 1, 0], [.2, .36, .8, .36]], Y: [[0, 1, .5, .48], [1, 1, .5, .48], [.5, .48, .5, 0]], T: [[0, 1, 1, 1], [.5, 1, .5, 0]], E: [[0, 0, 0, 1], [0, 1, .9, 1], [0, .5, .8, .5], [0, 0, .9, 0]] };
+  const strokes = { H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], A: [[0, 0, .5, 1], [.5, 1, 1, 0], [.2, .36, .8, .36]], Y: [[0, 1, .5, .48], [1, 1, .5, .48], [.5, .48, .5, 0]], T: [[0, 1, 1, 1], [.5, 1, .5, 0]], E: [[0, 0, 0, 1], [0, 1, .9, 1], [0, .5, .8, .5], [0, 0, .9, 0]],
+    N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], U: [[0, 1, 0, .2], [0, .2, .2, 0], [.2, 0, .8, 0], [.8, 0, 1, .2], [1, .2, 1, 1]], K: [[0, 0, 0, 1], [1, 1, 0, .42], [.3, .6, 1, 0]], I: [[.5, 0, .5, 1]] };
   const w = h * .95, pitch = h * 1.95, u0 = -((text.length - 1) * pitch + w) / 2, b = h * .075;
   [...text].forEach((c, i) => { for (const [x0, y0, x1, y1] of strokes[c]) {
     const p = [u0 + i * pitch + x0 * w, y0 * h], q = [u0 + i * pitch + x1 * w, y1 * h], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / l * b, (q[0] - p[0]) / l * b];

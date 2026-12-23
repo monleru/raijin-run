@@ -2,12 +2,16 @@
 import { Engine } from './core/engine.js';
 import { createUI } from './ui/index.js';
 import { createWorld } from './world/world.js';
-import { createFx, buildCarSet, createAudio } from './world/parts.js';
+import { carOf } from './ui/data.js';
+import { createFx, buildCarSet, buildSkin, createAudio } from './world/parts.js';
 import { createCar } from './assets/car/index.js';
 import { createGhost } from './assets/car/ghost.js';
 import { createGame } from './game/game.js';
 import { createQuality, guessLevel } from './game/quality.js';
 import { store } from './game/store.js';
+
+// The town by night is the first thing to see. Players of the first builds have a drive in the forest saved as their last one, they start in the town once as well.
+if ((store.get('opened') || 0) < 2) { store.set('opened', 2); store.set('last', { mode: 'time', route: 'laternenstadt' }); store.set('conditions', 'moon'); }
 
 const canvas = document.getElementById('view'), root = document.getElementById('ui'), params = new URLSearchParams(location.search);
 let game = null; const early = [];
@@ -23,13 +27,13 @@ async function boot() {
   const engine = new Engine(canvas, { quality: level }), quality = createQuality(engine, canvas); quality.resize(); addEventListener('resize', () => quality.resize());
   const world = await createWorld(engine, (p, l) => step(p * 0.86, l));
   step(0.88, 'The car'); await new Promise(r => setTimeout(r, 0));
-  const set = await buildCarSet(), car = createCar(engine, set), ghostCar = createGhost(engine, set), audio = createAudio(), fx = createFx(engine, world.layout); fx.setCar(car.root);
+  const mine = carOf(store.get('garage')?.car), set = await buildCarSet(mine.body, mine.kit), car = createCar(engine, set), ghostCar = createGhost(engine, set), audio = createAudio(), fx = createFx(engine, world.layout); fx.setCar(car.root);
   const L = world.layout, found = new Set(store.get('lanterns') || []);
   ui.setMap({ size: L.size, roads: L.roads.map(r => ({ id: r.id, width: 6, closed: false, points: Array.from({ length: Math.ceil(r.n / 4) + 1 }, (_, i) => { const k = Math.min(r.n - 1, i * 4); return [r.x[k], r.z[k]]; }) })),
     routes: L.routes.map(r => ({ id: r.id, name: r.name, text: ROUTE_TEXT[r.id], length: r.lengthM, closed: true, climb: r.climb, points: Array.from({ length: Math.floor(r.line.x.length / 4) }, (_, i) => [r.line.x[i * 4], r.line.y ? r.line.y[i * 4] : 0, r.line.z[i * 4]]), checkpoints: r.checkpoints, medals: world.medals[r.id].time, driftMedals: world.medals[r.id].drift })),
     lanterns: L.lanterns.map((l, i) => ({ id: i, x: l.x, z: l.z, found: found.has(i), hint: l.hint })) });
-  game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality }); window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
-  game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) quality.set('low'); game.setConditions(store.get('conditions') || 'sun');
+  game = createGame({ engine, world, car, ghostCar, audio, ui, fx, canvas, quality, buildSkin }); window.__game = game; window.__engine = engine; window.__world = world; window.__car = car; window.__fx = fx;
+  game.applyGarage(store.get('garage') || {}); if (losses() > 1) ui.settings.quality = 'auto'; game.applySettings(); if (losses() > 1) quality.set('low'); game.setConditions(store.get('conditions') || 'moon');
   step(0.90, 'Light and colour'); window.__programs = await engine.warm(k => window.__lost || ui.setProgress(0.90 + 0.07 * k, 'Light and colour'));
   step(0.97, 'The last leaves'); for (let i = 0; i < 3; i++) { game.frame(1 / 60); await new Promise(r => setTimeout(r, 0)); }
   step(1, 'Ready'); let last = performance.now(), label = '', busy = 0;
@@ -39,7 +43,7 @@ async function boot() {
   if (params.has('play')) await game.play({ mode: params.get('play') || 'free', route: params.get('route'), conditions: params.get('w') || 'sun' });
   window.__ready = true; setTimeout(() => losses(0), 600000); // ten good minutes forgive old losses
 }
-const ROUTE_TEXT = { waldrunde: 'Fast bends through maples and cedars, then down to the creek and through the ford.', schreinpfad: 'Up to the shrine, through the red gates and back into the valley in tight hairpins.', bergkamm: 'A long climb, an old road on the ridge and a crest that lifts all four wheels.' };
+const ROUTE_TEXT = { laternenstadt: 'Down Lantern Street between wooden houses, back up Neon Street. Short, fast, made for the night.', neonacht: 'Every street of the town in a figure of eight, Lantern Street twice.', waldrunde: 'Fast bends through maples and cedars, then down to the creek and through the ford.', schreinpfad: 'Up to the shrine, through the red gates and back into the valley in tight hairpins.', bergkamm: 'A long climb, an old road on the ridge and a crest that lifts all four wheels.', talfahrt: 'High Ridge the other way round: up the western hairpins, over the crest and down to the fork at full speed.', grandtour: 'Every lane of the forest in one lap: ridge, shrine, bridge and ford. Bring patience and a full tank.' };
 // The graphics card can drop a page when it is overloaded. Then the game starts again by itself, one quality level lower after the second time.
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault(); if (window.__lost) return; window.__lost = true; const n = losses() + 1; losses(n);

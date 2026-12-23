@@ -13,7 +13,8 @@ import { ROCKS, pebbleGeometry, rockGeometry } from './rocks.js';
 import * as shinto from './shinto.js';
 import * as signs from './signs.js';
 import * as structures from './structures.js';
-import { SignText } from './text.js';
+import { SignText, signAtlas } from './text.js';
+import * as town from './town.js';
 import { bakePropTextures } from './textures.js';
 
 // make(kit, options), base: nominal [w, h, length] that instances stretch, dist: end of each LOD in m, reach: height of soil splashes, ground: false = no floor for the occlusion, conform: 1 = every point follows the ground below it
@@ -35,6 +36,16 @@ const TYPES = {
   fence: { make: barriers.fence, base: [0, 0, 3], dist: [12, 32, 140] },
   bambooFence: { make: barriers.bambooFence, base: [0, 0, 3], dist: [10, 28, 100] },
   guardrail: { make: barriers.guardrail, base: [0, 0, 3], dist: [16, 45, 200] },
+  machiya: { make: town.machiya, dist: [22, 60, 340], reach: 0.1 },
+  izakaya: { make: town.izakaya, dist: [22, 60, 340], reach: 0.1 },
+  kura: { make: town.kura, dist: [22, 60, 340], reach: 0.1 },
+  shop: { make: town.shop, dist: [22, 60, 340], reach: 0.1 },
+  pencil: { make: town.pencil, dist: [24, 66, 380], reach: 0.1 },
+  flats: { make: town.flats, dist: [24, 66, 380], reach: 0.1 },
+  vending: { make: town.vending, dist: [16, 40, 160], reach: 0.05 },
+  utilityPole: { make: town.utilityPole, dist: [18, 50, 260], reach: 0.1 },
+  wires: { make: town.wires, base: [0, 0, 3], dist: [30, 60, 170], ground: false },
+  lanternString: { make: town.lanternString, base: [10, 0, 0], dist: [22, 60, 260], reach: 0.1 },
 };
 const shared = new WeakMap();
 /** Textures and materials are shared by props and stones of one engine. */
@@ -52,7 +63,7 @@ export function buildProps(engine) {
 
   /**
    * list: items { type, x, y, z, rot, scale, seed, ...type specific } as in layout.props.
-   * world (the layout, optional): lanterns = the twelve to collect, heightAt / terrainAt shape the bridge.
+   * world (the layout, optional): lanterns = those to collect, heightAt / terrainAt shape the bridge.
    */
   function place(list, world = {}) {
     const groups = new Map(), jobs = [], push = (type, p) => { if (!groups.has(type)) groups.set(type, []); groups.get(type).push(p); };
@@ -68,7 +79,7 @@ export function buildProps(engine) {
     });
     bakeOcclusion(engine.renderer, jobs); species.forEach(add); pools.build();
     for (const p of groups.get('oldMaple') || []) turnRed(engine.scatter, p); // the forest has to be planted before
-    U.tText.value = text.texture();
+    U.tText.value = text.texture(); U.tSign.value = signAtlas();
     const rows = Math.ceil(params.length / 384), d = new Float32Array(rows * 384); d.set(params); paramTex = U.tParam.value = new THREE.DataTexture(d, 96, rows, THREE.RGBAFormat, THREE.FloatType); paramTex.needsUpdate = true;
   }
   function add({ type, T, items, lods }) {
@@ -77,13 +88,21 @@ export function buildProps(engine) {
     items.forEach((p, i) => {
       const labels = Array.isArray(p.text) ? p.text.slice(0, 3) : [], rows = [-1, -1, -1, -1], s = p.scale ?? 1; labels.forEach((q, j) => { rows[j] = text.row(q); });
       if (type === 'signShelter') rows[0] = 1000; else if (type === 'milestone') rows[0] = text.row(p.number ?? 1); else if (type === 'torii') rows[0] = text.row('|狐森神社'); else if (type === 'waystone') rows[0] = text.row('|木の葉辻');
+      if (p.signs) p.signs.forEach((q, j) => { rows[j] = q; });
       let flags = labels.reduce((f, _, j) => f | bit(PART.arm1 + j), 0); if ((p.ends || 0) & 2) flags |= bit(PART.endpost); if (type === 'torii' && (p.rope ?? p.order === 0)) flags |= bit(PART.rope);
-      const lit = p.collect == null && p.lit ? 1 : 0, id = params.length / 12, seed = param([p.w || T.base?.[0] || 0, p.h || T.base?.[1] || 0, p.length || T.base?.[2] || 0, Math.tan(p.pitch || 0)], [lit, 0, 0, flags], rows);
+      const lit = p.collect == null && p.lit ? 1 : 0, id = params.length / 12, seed = param([p.w || T.base?.[0] || 0, p.h || T.base?.[1] || 0, p.length || T.base?.[2] || 0, Math.tan(p.pitch || 0)], [lit, p.tone || 0, 0, flags], rows);
       data.set([p.x, p.y, p.z, s, p.rot || 0, 0, 0, seed], i * 8); if (T.base?.[0]) stretch = Math.max(stretch, (p.w || 0) / T.base[0], (p.h || 0) / T.base[1]); if (T.base?.[2]) stretch = Math.max(stretch, (p.length || 0) / T.base[2]);
       const rot = p.rot || 0, ahead = (z, o) => pools.add({ x: p.x + Math.sin(rot) * z * s, y: p.y + o.h * s, z: p.z + Math.cos(rot) * z * s, rot, ...o });
       if (type === 'lantern') { const pool = ahead(0, { h: 1.3, r: 5.5, core: 0.42, power: lit }); if (p.collect != null) lanterns[p.collect] = { id, pool, lit: 0 }; }
       if (type === 'teahouse') ahead(1.45, { h: 1.5, r: 8, half: 2.8, windows: true, power: 0.55 });
       if (type === 'shrine') ahead(1.05, { h: 2.1, r: 6, half: 1.05, windows: true, power: 0.4 }); // two paper lanterns
+      // The town at night: windows of the old houses, coloured signs, street lamps. hue: 0 warm, 1 pink, 2 blue, 3 white
+      if (type === 'machiya' || type === 'kura' || type === 'izakaya') ahead(p.d / 2 - 0.5, { h: 1.6, r: 7.5, half: type === 'kura' ? 0.5 : 2, windows: true, power: type === 'izakaya' ? 0.75 : 0.42 });
+      if (type === 'shop' || type === 'flats') ahead(p.d / 2 - 0.4, { h: 1.9, r: 8.5, half: 2.4, windows: true, power: 0.6, hue: i % 2 ? 0 : 3 });
+      if (type === 'pencil') ahead(p.d / 2, { h: 3.2, r: 11, half: 0.8, windows: true, power: 0.5, hue: 1 + i % 2 });
+      if (type === 'vending') ahead(0.4, { h: 1.1, r: 4.5, half: 0.2, windows: true, power: 0.4, hue: 3 });
+      if (type === 'utilityPole') ahead(1.5, { h: 5.7, r: 12, power: 0.62, hue: 3, down: true });
+      if (type === 'lanternString') ahead(0, { h: 4.2, r: 9, half: 3.4, power: 0.75, down: true });
     });
     const radius = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.05 * stretch;
     engine.scatter.add({ name: `prop:${type}`, instances: data, radius, height: box.max.y * stretch, lods: lods.map((geometry, i) => ({ parts: [{ geometry, material }], dist: T.dist[i] })), fade: 0.12, shadow: { lods: [0, 1, 2] }, probe: { lod: 1, dist: 45 }, lodScale: false });

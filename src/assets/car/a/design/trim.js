@@ -128,6 +128,8 @@ const STROKES = { // on a unit grid: [u0, v0, u1, v1]
   '-': [[0.1, 0.5, 0.9, 0.5]], '.': [[0.5, 0.5, 0.501, 0.5]],
   H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]], A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.21, 0.36, 0.79, 0.36]], Y: [[0, 1, 0.5, 0.5], [1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0]],
   T: [[0, 1, 1, 1], [0.5, 0, 0.5, 1]], E: [[0, 0, 0, 1], [0, 1, 0.9, 1], [0, 0.5, 0.75, 0.5], [0, 0, 0.9, 0]],
+  R: [[0, 0, 0, 1], [0, 1, 0.78, 1], [0.78, 1, 1, 0.84], [1, 0.84, 1, 0.62], [1, 0.62, 0.78, 0.46], [0.78, 0.46, 0, 0.46], [0.42, 0.46, 1, 0]], I: [[0.5, 0, 0.5, 1]],
+  J: [[0.95, 1, 0.95, 0.22], [0.95, 0.22, 0.75, 0], [0.75, 0, 0.22, 0], [0.22, 0, 0.02, 0.22]], N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]],
 };
 // One round-ended bar per stroke. type: { w, h, gap, t (half stroke), high }
 function letters(b, str, { w, h, gap, t, high }, place) {
@@ -143,10 +145,11 @@ function letters(b, str, { w, h, gap, t, high }, place) {
   } });
 }
 // Our name on the outer flanks of the humps and under the wing on the tail. Not mirrored, or the letters would be.
+const NAME = 'RAIJIN'; // after a change: node tools/letters-car-a.mjs
 export function script() {
   const b = builder(), flank = { w: 0.026, h: 0.024, gap: 0.0175, t: 0.0017, high: 0.0016 }, y0 = 0.945;
-  for (const side of [1, -1]) letters(b, 'HAYATE', flank, (u, v, h) => { const along = u + 0.30 * v, z = side > 0 ? -1.03 - along : -1.285 + along; return onto([side * 0.72, y0 + v + 0.10 * (z + 1.1), z], [-side, 0, 0], h); });
-  letters(b, 'HAYATE', { w: 0.0145, h: 0.0125, gap: 0.010, t: 0.0011, high: 0.0022 }, (u, v, h) => onto([0.0685 - u - 0.22 * v, 0.5665 + v, -2.5], [0, 0, 1], h - 0.009));
+  for (const side of [1, -1]) letters(b, NAME, flank, (u, v, h) => { const along = u + 0.30 * v, z = side > 0 ? -1.03 - along : -1.285 + along; return onto([side * 0.72, y0 + v + 0.10 * (z + 1.1), z], [-side, 0, 0], h); });
+  letters(b, NAME, { w: 0.0145, h: 0.0125, gap: 0.010, t: 0.0011, high: 0.0022 }, (u, v, h) => onto([0.0685 - u - 0.22 * v, 0.5665 + v, -2.5], [0, 0, 1], h - 0.009));
   return { emblem: b.mesh() };
 }
 export function digits() { // made-up number, embossed; read from behind, where right is -x

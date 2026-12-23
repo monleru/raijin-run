@@ -24,7 +24,7 @@ const AIM = { lantern: 1.05, jizo: 0.4, milestone: 0.35, bench: 0.35, fence: 0.4
 async function row() {
   const types = (q.get('t') || 'signShelter,signpost,milestone,mailbox,bench').split(','), step = +(q.get('step') || 2.6), rot = +(q.get('rot') || -Math.PI / 2), shots = {}, X = +(q.get('x') || 3.9), D = +(q.get('d') || 2.6);
   types.forEach((t, i) => { const z = (i - (types.length - 1) / 2) * step; for (const [n, a, d, y] of [['', 0.45, 1, 1.25], ['L', -0.75, 1, 0.9], ['close', 0.35, 0.42, 1.3], ['back', 2.6, 1, 1.5], ['low', 0.5, 0.75, 0.35], ['farther', 0.5, 5, 1.6]]) shots[t + n] = [[X + Math.sin(rot + a) * D * d, y * Math.max(0.55, aim(t)), z + Math.cos(rot + a) * D * d], [X, aim(t), z], 42]; });
-  shots.row = [[-2.6, 1.6, -step * types.length * 0.55], [X, 0.8, 0.5], 60];
+  shots.row = [[-2.6, 1.6, -step * types.length * 0.55], [X, 0.8, 0.5], 60]; shots.town = [[-19, 4.5, -6], [X, 4.6, 0], 74]; shots.townL = [[-1.5, 1.7, -34], [X - 4, 4, -8], 62];
   const lab = await createLab({ shots, car: false, stubTrees: q.get('trees') !== '0' }), E = lab.engine; E.quality.propTexture = size; window.lab = lab;
   const t0 = performance.now(), props = window.props = buildProps(E); console.log('build ms', Math.round(performance.now() - t0));
   const t1 = performance.now(); props.place(types.map((type, i) => { const z = (i - (types.length - 1) / 2) * step; return { type, x: X, y: lab.H(X, z), z, rot, scale: 1, seed: i / 10, ...SAMPLE[type] }; }), { lanterns: q.get('collect') ? [{ id: 0, x: X, y: lab.H(X, 0), z: 0, rot }] : [] }); if (q.get('collect')) props.setLantern(0, 1); props.update(0, {}); console.log('place ms', Math.round(performance.now() - t1), JSON.stringify(props.stats));

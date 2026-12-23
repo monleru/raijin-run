@@ -37,6 +37,7 @@ flat ${io} int vKind;
 
 const VERT = (d) => /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler3D;
+invariant gl_Position; // all passes draw over the depth of the first one, so their sums must agree to the last bit. Without it Apple cards leave holes in a turned car.
 ${COMMON}${GLOBAL_UNIFORMS}${WIND}${ATTR}${VARY('out')}
 struct Vertex { vec3 pos; vec3 nrm; vec2 uv; vec4 col; vec4 tan; float seed; float scale; vec3 origin; };
 ${d.uniformsGLSL}

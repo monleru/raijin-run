@@ -19,7 +19,7 @@ export class Contacts {
     this.out = { nx: 0, nz: 0, depth: 0, top: Infinity };
     this.count = 0;
     this.nx = new Float64Array(MAX); this.nz = new Float64Array(MAX); this.gap = new Float64Array(MAX);
-    this.rx = new Float64Array(MAX); this.rz = new Float64Array(MAX);
+    this.what = new Array(MAX).fill(''); this.rx = new Float64Array(MAX); this.rz = new Float64Array(MAX);
     // Points of the shell that can touch the ground: floor pan, nose, tail, windscreen edge and the two humps.
     const floor = spec.groundClearance, top = spec.height;
     this.points = Float64Array.from([
@@ -31,14 +31,14 @@ export class Contacts {
     this.normal = [0, 1, 0];
     this.touching = 0.0;      // seconds since the last obstacle contact, counts up
     this.hit = 0.0;           // strongest velocity change of this frame, m/s
-    this.hitPos = new Float64Array(3); this.hitKind = '';
+    this.hitPos = new Float64Array(3); this.hitKind = ''; this.hitWhat = ''; // kind of the obstacle
   }
 
   reset() { this.touching = 10; this.hit = 0; this.count = 0; }
 
-  record(strength, x, y, z, kind) {
+  record(strength, x, y, z, kind, what = '') {
     if (strength <= this.hit) return;
-    this.hit = strength; this.hitPos[0] = x; this.hitPos[1] = y; this.hitPos[2] = z; this.hitKind = kind;
+    this.hit = strength; this.hitPos[0] = x; this.hitPos[1] = y; this.hitPos[2] = z; this.hitKind = kind; this.hitWhat = what;
   }
 
   // Can the car reach anything solid within the next `time` seconds?
@@ -62,12 +62,12 @@ export class Contacts {
       const hit = this.world.collide(x, z, r, out);
       if (!hit || hit.top < b.py - 0.15) continue;
       const away = r - hit.depth, dx = x - hit.nx * away - ox, dz = z - hit.nz * away - oz;
-      this.add(dx * lx + dz * lz, dx * fx + dz * fz, ox, oz, fx, fz, lx, lz, margin);
+      this.add(dx * lx + dz * lz, dx * fx + dz * fz, ox, oz, fx, fz, lx, lz, margin, hit.type || hit.kind);
     }
   }
 
   // Obstacle point (u left, v forward of the car origin) against the rounded rectangle of the car outline.
-  add(u, v, ox, oz, fx, fz, lx, lz, margin) {
+  add(u, v, ox, oz, fx, fz, lx, lz, margin, what = '') {
     const b = this.body, qu = clamp(u, -this.half, this.half), qv = clamp(v, this.rear, this.front);
     let nu = u - qu, nv = v - qv, d = Math.sqrt(nu * nu + nv * nv);
     if (d < 1e-6) { // inside the core of the body: leave through the closest side
@@ -77,7 +77,7 @@ export class Contacts {
     const gap = d - CORNER;
     if (gap > margin) return;
     const wx = nu * lx + nv * fx, wz = nu * lz + nv * fz, i = this.count++; // direction from the car to the obstacle
-    this.nx[i] = -wx; this.nz[i] = -wz; this.gap[i] = gap;
+    this.what[i] = what; this.nx[i] = -wx; this.nz[i] = -wz; this.gap[i] = gap;
     this.rx[i] = ox + qu * lx + qv * fx + wx * CORNER - b.px; this.rz[i] = oz + qu * lz + qv * fz + wz * CORNER - b.pz;
   }
 
@@ -115,7 +115,7 @@ export class Contacts {
       const jt = Math.min(Math.abs(vt) / b.invMassAt(rx, ry, rz, tx, 0, tz, rub), t.friction * j);
       b.applyImpulse(jt, tx, 0, tz, rx, ry, rz, rub);
       this.touching = 0;
-      this.record(j * b.invMass, b.px + rx, b.py + ry, b.pz + rz, 'solid');
+      this.record(j * b.invMass, b.px + rx, b.py + ry, b.pz + rz, 'solid', this.what[i]);
     }
     // Left-over overlap (teleports, moving into a corner) is removed as position only, without adding energy.
     for (let i = 0; i < this.count; i++) if (this.gap[i] < 0) {

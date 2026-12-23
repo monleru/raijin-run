@@ -2,7 +2,7 @@
 const RATE = 0.1; // ghost sample distance in seconds
 export function createRace(route, best) {
   const cps = route.checkpoints, L = route.line, n = L.x.length, step = route.lengthM / n; // line samples are evenly spaced on the closed loop
-  const cpS = cps.map(c => { let b = 0, bd = 1e9; for (let i = 0; i < n; i++) { const d = (L.x[i] - c.x) ** 2 + (L.z[i] - c.z) ** 2; if (d < bd) { bd = d; b = i; } } return b; });
+  const cpS = cps.map(c => { if (c.index !== undefined) return c.index; let b = 0, bd = 1e9; for (let i = 0; i < n; i++) { const d = (L.x[i] - c.x) ** 2 + (L.z[i] - c.z) ** 2; if (d < bd) { bd = d; b = i; } } return b; });
   const race = {
     route, time: 0, next: 1, running: false, finished: false, sections: [], delta: null, progress: 0, wrongWay: false, idx: cpS[0], splits: [], ghost: [], best,
     start() { this.time = 0; this.next = 1 % cps.length; this.running = true; this.finished = false; this.splits = []; this.ghost = []; this.delta = null; this._ga = 0; this._wrong = 0; },

@@ -12,10 +12,10 @@ import { Scatter } from './scatter.js';
 import { applyMaterial, createMaterial } from './material.js';
 
 export const QUALITY = {
-  low:    { scale: 0.50, shadowTaps: 3, probeFaces: 1, probeRest: 2, probeSize: 96, lod: 0.55, volumetric: true, mb: true },
-  medium: { scale: 0.62, shadowTaps: 5, probeFaces: 1, probeRest: 1, probeSize: 128, lod: 0.68, volumetric: true, mb: true },
-  high:   { scale: 0.70, shadowTaps: 6, probeFaces: 1, probeRest: 1, probeSize: 192, lod: 1.0, volumetric: true, mb: true },
-  ultra:  { scale: 1.00, shadowTaps: 10, probeFaces: 2, probeRest: 1, probeSize: 256, lod: 1.5, volumetric: true, mb: true },
+  low:    { scale: 0.50, shadowTaps: 3, probeFaces: 1, probeRest: 2, probeSize: 96, lod: 0.55, volumetric: true, mb: true, rays: 0 },
+  medium: { scale: 0.62, shadowTaps: 5, probeFaces: 1, probeRest: 1, probeSize: 128, lod: 0.68, volumetric: true, mb: true, rays: 1 },
+  high:   { scale: 0.70, shadowTaps: 6, probeFaces: 1, probeRest: 1, probeSize: 192, lod: 1.0, volumetric: true, mb: true, rays: 1 },
+  ultra:  { scale: 1.00, shadowTaps: 10, probeFaces: 2, probeRest: 1, probeSize: 256, lod: 1.5, volumetric: true, mb: true, rays: 2 },
 };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
@@ -108,6 +108,7 @@ export class Engine {
     this._t('alpha', () => { camera.layers.set(LAYER.TRANSPARENT); r.render(this._seen(LAYER.TRANSPARENT), camera); camera.layers.set(LAYER.MAIN); });
 
     let src = this.rMain.texture;
+    if (this.quality.rays && G.uGloss.value > 0) this._t('gloss', () => { const u = P.gloss.u; u.tCol.value = src; u.tDepth.value = this.depth; u.tPre.value = this.rPre.texture; u.uRays.value = this.quality.rays; P.gloss.render(r, P.rGloss); src = P.rGloss.texture; });
     if (S.volumetric && this.quality.volumetric) this._t('air', () => { P.volume.u.tDepth.value = this.depth; P.volume.render(r, P.rVol); const a = P.atmos.u; a.tCol.value = src; a.tVol.value = P.rVol.texture; a.tDepth.value = this.depth; P.atmos.render(r, P.rAtm); src = P.rAtm.texture; });
     this._t('taa', () => { const t = P.taa.u, out = P.hist[P.hi], prev = P.hist[1 - P.hi]; t.tCol.value = src; t.tHist.value = prev.texture; t.tPre.value = this.rPre.texture; t.tDepth.value = this.depth; t.uReset.value = P.reset ? 1 : 0; P.taa.render(r, out); P.hi = 1 - P.hi; src = out.texture; });
     if (S.dof) this._t('dof', () => { const d = P.dof.u; d.tCol.value = src; d.tDepth.value = this.depth; d.uFocus.value = S.dof.focus; d.uAperture.value = S.dof.aperture; P.dof.render(r, P.rDof); src = P.rDof.texture; });

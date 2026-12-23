@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createMaterial } from '../core/material.js';
 import { LAYER } from '../core/layers.js';
 
-const MAX = 48;
+const MAX = 96;
 export function createGates(engine, layout) {
   const uNext = { value: -1 }, uCount = { value: 0 };
   const inst = new Float32Array(MAX * 8), buf = new THREE.InstancedInterleavedBuffer(inst, 8); buf.setUsage(THREE.DynamicDrawUsage);

@@ -126,7 +126,7 @@ float carOcclusion(vec3 wp,vec3 n){
   vec3 p=(uCarInv*vec4(wp,1.)).xyz; if(abs(p.x)>4.||abs(p.z)>5.5||p.y>1.) return 1.;
   vec2 d=abs(p.xz)-vec2(.90,2.22); float o=length(max(d,0.))+min(max(d.x,d.y),0.);
   float h=max(.16-p.y,.03);
-  float under=1.-smoothstep(-.34,.86,o);           // directly below the floor
+  float under=(1.-smoothstep(-.34,.86,o))*(1.-smoothstep(.20,.40,p.y)); // directly below the floor, not what lies on the bonnet
   float wide=.64*exp(-max(o,0.)*1.05)*saturate(1.2-p.y);  // the flank blocks half of the sky close to it
   float up=smoothstep(.18,1.25,-p.y); under*=1.-.80*up; wide*=1.-.75*up;   // in a jump the light comes back under the car
   return mix(1.,.02,under)*(1.-wide*(1.-under*.7));

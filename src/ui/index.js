@@ -1,11 +1,11 @@
 /**
- * KOMOREBI user interface. Plain DOM, CSS, SVG and canvas 2D on top of the game picture.
+ * RAIJIN RUN user interface. Plain DOM, CSS, SVG and canvas 2D on top of the game picture.
  *
  *   const ui = createUI(root, { store, onAction })
  *
  * store   { get(key), set(key, value) }  any persistent key value store, values are JSON. The interface reads and writes:
  *           settings    see SETTINGS in data.js (missing keys are filled with the defaults)
- *           garage      { paint: id, rim: id }        see PAINTS and RIMS in data.js
+ *           garage      { car: id, paint: id, rim: id, looks }   see CARS, PAINTS and RIMS in data.js, looks: colours of the other cars
  *           conditions  id                            see CONDITIONS in data.js
  *           starts      number, picks the loading tip
  *         and only reads:
@@ -25,8 +25,9 @@
  * ui.update(state)           every frame while driving. The object can be reused, nothing is kept.
  *           { speed m/s, rpm, rpmMax, redline, gear (-1 R, 0 N, 1..), x, z, heading (forward = (sin h, cos h)),
  *             time s, delta s | null, progress 0..1, checkpoint (index of the next one), countdown 3..0 | null (0 or the end shows "Go"), wrongWay,
+ *             nitro 0..1, burning, bend: { dist m, angle rad (+ = left), tight 1/m } | null, against (free drive: turn round), goal: { name } | null, left m,
  *             drift: { score, chain, multiplier, hold 0..1 (time left to continue the chain) } }
- * ui.toast(text, { kind, icon })   kind 'place' = large place name, icon 'lantern' | 'camera' | 'reset'
+ * ui.toast(text, { kind, icon })   kind 'place' = large place name, 'keys' = the most important keys (without text), icon 'lantern' | 'camera' | 'reset'
  * ui.setInfo({ autoQuality })  facts from the game for the settings screen: the level "Auto" runs at right now, as a word ("Medium")
  * ui.setPhoto(key, value)    moves a photo control from outside (for example a click to focus)
  * ui.screen, ui.settings     current state, read only
@@ -41,7 +42,7 @@
  *   resume | restart | reset                from the pause or result screen. Answer with showHud(kind). reset = put the car back on the road
  *   quit        { to: 'menu' | 'routes' }   run is over, the interface has already moved on
  *   settings    { key, value, settings }    live, also while a slider is dragged
- *   garage      { paint, rim, changed }     live
+ *   garage      { car, paint, rim, changed }     live
  *   conditions  { id }                      live preview of weather and light
  *   route       { id, preview: true }       a route has the focus
  *   photo       { open } | { hidden } | { key, value, photo } | { reset, photo }    on open: setScreen('photo', values), on close: setScreen('pause')
@@ -60,7 +61,7 @@ import { goBack } from './widgets.js';
 import { createNav } from './nav.js';
 import { createHud } from './hud.js';
 import { normalizeMap } from './map.js';
-import { SETTINGS, PAINTS, RIMS } from './data.js';
+import { SETTINGS, carOf } from './data.js';
 import { loading, title, menu, pause } from './screens/start.js';
 import { routes, conditions } from './screens/route.js';
 import { garage } from './screens/garage.js';
@@ -83,7 +84,7 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
   const stage = h('div.stage'), feed = h('div.feed', { role: 'status' }), place = h('p.place');
   const turnHint = () => h('div.rotate', {}, icon(ICONS.rotate), h('p', {}, 'Turn your device sideways'), h('button', { type: 'button', tabindex: '-1', onclick: () => hold(false) }, 'To the pause menu'));
   const ui = h('div.ui');
-  const prefs = { ...SETTINGS, ...db.get('settings') }, car = { paint: PAINTS[0].id, rim: RIMS[0].id, ...db.get('garage') };
+  const prefs = { ...SETTINGS, ...db.get('settings') }, saved = db.get('garage') || {}, car = { car: carOf(saved.car).id, paint: carOf(saved.car).paint, rim: carOf(saved.car).rim, ...saved };
   setLanguage(prefs.language);
   let turn = turnHint();
   let map = normalizeMap({}), cur = null, name = null, hudKind = null, leaving = null;
@@ -147,6 +148,12 @@ export function createUI(root, { store, onAction = () => {} } = {}) {
       place.textContent = t(text);
       place.getAnimations().forEach(a => a.cancel());
       place.animate([{ opacity: 0, transform: 'translateX(-10px)', easing: 'ease-out' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'none' }], { duration: 3600, fill: 'forwards' });
+      return;
+    }
+    if (kind === 'keys') { // first drive: what the hands need to know
+      const pair = (keys, pad, what) => h('span.key', {}, h('b.for-keys', {}, keys), h('b.for-pad', {}, pad), h('span', {}, what));
+      const el = h('p.keyhelp', {}, pair('W A S D', 'LS RT LT', 'Drive'), pair('Shift', 'B', 'Nitro'), pair('Space', 'A', 'Handbrake'), pair('C', 'Y', 'Camera'));
+      ui.append(el); el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: 11000 }).finished.then(() => el.remove(), () => {});
       return;
     }
     const el = h('p.toast', {}, ic && ICONS[ic] ? icon(ICONS[ic]) : null, h('span', {}, text));

@@ -1,68 +1,71 @@
-# KOMOREBI
+# RAIJIN RUN
 
-A photoreal driving game in a Japanese forest that runs in the browser. Every mesh, texture, shader and sound is made in code, no downloaded models, images or audio.
+Drift an open sports car through a neon Japanese town at night, in the browser.
 
-![The car on a dirt lane between cedars](docs/media/hero.jpg)
+**[Play it](https://claude.ai/artifact/QkHknuBhEr6DG6GBiKhBsK)**. Nothing to install.
 
-*Komorebi* (木漏れ日) is the light that falls through leaves.
+[![RAIJIN RUN: a red car slides through a wet street full of neon signs](docs/media/preview.webp)](https://claude.ai/artifact/QkHknuBhEr6DG6GBiKhBsK)
 
-The pictures here come from the trailer. It was rendered offline in 4K with the engine of the game, so the game itself looks simpler while you drive.
+[Download the trailer with sound](https://github.com/monleru/raijin-run/raw/main/docs/media/trailer.mp4) (9 MB), 20 seconds, filmed from the real game.
 
-[Watch the trailer](https://github.com/Leonxlnx/komorebi/releases/latest)
-
-## Play
-
-Download `KOMOREBI.html` from the [latest release](https://github.com/Leonxlnx/komorebi/releases/latest) and open it with a double click. It is one file with no server and no network. It needs WebGL 2, so a current Chrome, Edge or Firefox, and a real graphics card helps a lot.
-
-| Key | Action |
-|---|---|
-| WASD or arrows | Drive |
-| Space | Handbrake |
-| C | Camera |
-| R | Back to the lane |
-| L | Lights |
-| F | Photo mode |
-| H | Hide the display |
-| Esc | Pause |
-
-A gamepad and touch work too. The interface is in English, German is in the settings.
+Every mesh, texture and sound is made in code, and the whole game is one HTML file.
 
 ## What is in it
 
-- Free drive, time trial against your own ghost, drift scoring, garage and photo mode
-- Three routes with a cedar forest, maples, a bamboo grove, a creek ford, a waterfall, shrine gates and a mountain ridge
-- Six kinds of weather and light, from sunbeams to a moonlit night
-- Twelve hidden stone lanterns
+- **Lantern Town.** Four streets and 199 houses, from old wooden shop houses under paper lanterns to a neon street with signs and vending machines. At night the wet road mirrors the neon. Two routes start there, and so does the game.
+- **Nitro.** Slides, jumps and gates fill the tank. It has its own thrust, blue flames, sound, camera kick and speed blur.
+- **Arrows on the lane.** White means go, amber and red mean brake, blue means open road for nitro. A sign shows the next bend and its distance. In free drive the arrows lead to the next lantern.
+- **Crashes and damage.** Hits throw sparks, splinters and dust, dent the body where it was struck and scrape the paint. A damaged car loses power and smokes. Gates mend it a little, lanterns and a reset mend it fully. Settings: full, looks only, off.
+- **Three cars** with their own bodywork, stripes and handling: Raijin GT (wing and power, the one you start with), Hayate V12 (all-rounder), Tanuki RS (rally gear and a loose tail).
+- **Forgiving handling.** Plenty of grip, quick steering, and a gentle pull back to the lane when the steering is released (follows the driving help setting).
+- **Back to the road.** Leave the lane or get stuck and a button brings the car back.
+- **Seven routes** through the town and the forest around it. The longest is Grand Tour, every lane of the forest in one 5.5 km lap.
+- **One button to drive.** The menu keeps your progress on cards, the first drive shows the keys, and results have a share button.
 
-![The car in front of the tea house in evening light](docs/media/teahouse.jpg)
-![The car in the bamboo grove](docs/media/bamboo.jpg)
+## Controls
 
-## How it works
+| Key | Action |
+|---|---|
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows | Drive |
+| <kbd>Shift</kbd> or <kbd>N</kbd> | Nitro |
+| <kbd>Space</kbd> | Handbrake |
+| <kbd>R</kbd> | Back to the lane |
+| <kbd>C</kbd> | Camera |
+| <kbd>G</kbd> | Arrows on or off |
+| <kbd>T</kbd> | Another lantern (free drive) |
+| <kbd>L</kbd> | Lights |
+| <kbd>F</kbd> | Photo mode |
+| <kbd>H</kbd> | Hide the display |
+| <kbd>Esc</kbd> | Pause |
 
-three.js is only the base for WebGL 2. On top of it sits an own renderer: shadow cascades, a live reflection probe at the car, a depth prepass, ambient occlusion, a baked volume of sky visibility for the light under the trees, volumetric air, temporal upsampling, motion blur and a film grade.
-
-- **Plants** are modelled leaf by leaf and needle by needle, then photographed into texture arrays while the game starts.
-- **The landscape** is grown once by the build: lanes, erosion, creek, and the place of every plant.
-- **The car** has its own design and its own driving model with tyres, drivetrain and surfaces.
-- **The sound** is synthesised live: engine, tyres, forest, rain and music.
-
-[docs/CONTRACT.md](docs/CONTRACT.md) describes the units, the render core and the interfaces between the parts.
+A gamepad and touch work too. The game needs WebGL 2, so a current Chrome, Edge or Firefox. A real graphics card helps a lot, and the picture adapts to slower ones by itself. The speed on phones has not been measured yet. The interface is in English, German is in the settings.
 
 ## Build
 
 ```
 npm install
 npm run dev      # http://localhost:5175
-npm run build    # writes KOMOREBI.html
+npm run build    # writes RAIJIN-RUN.html, one file that runs by double click
 ```
 
-The first build grows the landscape and takes a minute or two. Node 20 or newer.
+Node 20 or newer. [docs/CONTRACT.md](docs/CONTRACT.md) describes the units, the render core and the interfaces between the parts.
 
-## Credits
+| | |
+|---|---|
+| `src/world/layout/town.js`, `src/assets/props/town.js` | plan and houses of the town |
+| `src/world/namesign.js` | the neon sign over Neon Street |
+| `src/world/layout/design.js` | the routes |
+| `src/game/nitro.js`, `src/audio/dsp/jet.js` | nitro and its sound |
+| `src/game/guide.js`, `src/world/arrows.js` | arrows and signs that show the way |
+| `src/game/damage.js` | crashes, dents, repairs |
+| `src/ui/data.js`, `src/assets/car/kit.js` | the three cars and their parts |
+| `trailer/` | the rig that filmed the trailer: the game draws every frame, music and engine sound are laid under it afterwards |
 
-Built with Claude Opus 5.6 in Claude Code. three.js and esbuild are the only things that were not made for this game.
+## How it was made
 
-The music in the trailer is "Drums Epic Action" by Alec_Koff from [Pixabay](https://pixabay.com/music/rock-drums-epic-action-493411/). It is not part of the game.
+Lantern Town, the nitro, the arrows, the damage, the car kits, the menu and the trailer were made by Claude Opus 5.6 in Claude Code on 23 December 2026, from chat messages, in about four hours. The words of the share button are by GPT-6.3 Astra.
+
+Libraries: [three.js](https://threejs.org) and [esbuild](https://esbuild.github.io), both MIT.
 
 ## License
 

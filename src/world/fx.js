@@ -36,8 +36,8 @@ const WEATHER = {
   sonne: { rain: 0, mist: 0.05, dust: 2.6, midges: 0.6, flies: 0, fall: 1.4, vapour: 0 },
   golden: { rain: 0, mist: 0.12, dust: 4.0, midges: 1, flies: 0, fall: 1.0, vapour: 0 },
   nebel: { rain: 0, mist: 1.0, dust: 0.25, midges: 0, flies: 0, fall: 0.6, vapour: 1 },
-  regen: { rain: 1, mist: 0.22, dust: 0, midges: 0, flies: 0, fall: 0.9, vapour: 0.7 },
-  nacht: { rain: 0, mist: 0.18, dust: 0, midges: 0, flies: 1, fall: 0.5, vapour: 0.45 },
+  regen: { rain: 1, mist: 0.22, dust: 0, midges: 0, flies: 0, fall: 0.9, vapour: 0.7, neon: 0.3 },
+  nacht: { rain: 0, mist: 0.18, dust: 0, midges: 0, flies: 1, fall: 0.5, vapour: 0.45, neon: 1 },
 };
 const PIPES = [[0.738, 0.325, -2.165], [0.600, 0.325, -2.255], [-0.600, 0.325, -2.255], [-0.738, 0.325, -2.165]]; // open ends of the tail pipes in car space, until setCar() finds the real ones
 const BREATH = [0.90, 0.93, 0.97];
@@ -48,7 +48,7 @@ export function createFx(engine, layout, { pipes = PIPES } = {}) {
   const carMat = v(new THREE.Matrix4());
 
   const leaves = new Leaves(engine, map), sim = leaves.sim, tracks = new Tracks(engine), rain = new Rain(engine, late, { size: shape.size, map: shape.map, matrix: carMat }), air = new AirLife(late, map), mist = new Mist(late, map);
-  const dust = new Puffs(late, puffs, 600), clods = new Grains(engine, { name: 'clods', count: 280, fine: false }), crumbs = new Grains(engine, { name: 'crumbs', count: 780, fine: true }), exhaust = new Exhaust(late, carMat, pipes);
+  const dust = new Puffs(late, puffs, 1100), clods = new Grains(engine, { name: 'clods', count: 280, fine: false }), crumbs = new Grains(engine, { name: 'crumbs', count: 1400, fine: true }), exhaust = new Exhaust(late, carMat, pipes);
   const wheels = new WheelFx(CAR), out = { puffs: dust, clods, crumbs, wheelP: sim.u.uWheelP.value, wheelV: sim.u.uWheelV.value };
   sim.u.uCarMat = carMat; sim.u.uCarSize = shape.size; sim.u.tCar = shape.map;
   engine.rippleTex = rain.ripples; engine.rain = rain.amount;
@@ -66,7 +66,27 @@ export function createFx(engine, layout, { pipes = PIPES } = {}) {
     }
   }
 
+  const BARK = [0.13, 0.095, 0.065], SMOKE = [0.045, 0.045, 0.048], STEAM = [0.42, 0.43, 0.44]; let rubbing = 0, smoking = 0;
+  const born = (list, p, n, make) => { for (let i = 0; i < n; i++) make(list, p, (r() - 0.5) * 2, r(), (r() - 0.5) * 2); };
+  /** Everything that flies off when the car hits something. power 0..1, wood: the other side is a tree. */
+  function crash(p, vel, power, wood = true) {
+    const now = engine.time, back = [vel[0] * 0.35, 0, vel[2] * 0.35];
+    born(crumbs, p, Math.round(26 + 110 * power), (l, q, a, b, c) => l.add(q[0] + a * 0.2, q[1] + 0.15 + b * 0.3, q[2] + c * 0.2, back[0] + a * (3 + 7 * power), 1 + b * (3 + 5 * power), back[2] + c * (3 + 7 * power), now, 0.35 + 0.7 * r(), 0.0042 + 0.003 * r(), 0.9, r(), 4));
+    born(crumbs, p, Math.round(20 + 90 * power), (l, q, a, b, c) => l.add(q[0] + a * 0.3, q[1] + b * 0.7, q[2] + c * 0.3, back[0] + a * 4, 1.2 + b * (2 + 4 * power), back[2] + c * 4, now, 3 + 4 * r(), 0.008 + 0.016 * r(), 1.1, r(), wood ? 3 : 1));
+    born(clods, p, Math.round(6 + 24 * power), (l, q, a, b, c) => l.add(q[0] + a * 0.3, q[1] + b * 0.6, q[2] + c * 0.3, back[0] + a * 3.4, 1.5 + b * (2 + 3 * power), back[2] + c * 3.4, now, 5 + 5 * r(), 0.018 + 0.035 * r() * (0.5 + power), 0.6, r(), wood ? 3 : 1));
+    born(dust, p, Math.round(6 + 18 * power), (l, q, a, b, c) => l.add(q[0] + a * 0.3, q[1] + b * 0.4, q[2] + c * 0.3, back[0] * 0.5 + a * 2.6, 0.4 + b * 1.6, back[2] * 0.5 + c * 2.6, now, 0.9 + 1.3 * r(), 0.25, 1.3 + 1.5 * power, 0.22 + 0.25 * power, r(), BARK, 2.4));
+    if (wood) born(crumbs, p, Math.round(60 * power), (l, q, a, b, c) => l.add(q[0] + a * 2.2, q[1] + 3 + b * 3, q[2] + c * 2.2, a * 0.8, -0.2 - b, c * 0.8, now, 5 + 3 * r(), 0.02 + 0.016 * r(), 4.5, r(), 3)); // leaves shaken out of the crown
+  }
+  /** Sliding along something: a thin stream of sparks. */
+  function rub(dt, s) { rubbing = Math.min(12, rubbing + dt * Math.min(220, s.scrape * 11)); const p = s.impactPos; while (rubbing >= 1) { rubbing--; crumbs.add(p[0] + (r() - 0.5) * 0.2, p[1] + r() * 0.35, p[2] + (r() - 0.5) * 0.2, s.vel[0] * (0.3 + 0.4 * r()) + (r() - 0.5) * 3, 0.6 + 2.6 * r(), s.vel[2] * (0.3 + 0.4 * r()) + (r() - 0.5) * 3, engine.time, 0.25 + 0.5 * r(), 0.0036, 1, r(), 4); } }
+  /** A hurt engine: pale steam first, dark smoke near the end. hurt 0..1 */
+  function smoke(dt, s, hurt) {
+    if (hurt <= 0) return; smoking += dt * (12 + 32 * hurt); const C = hurt > 0.55 ? SMOKE : STEAM;
+    while (smoking >= 1) { smoking--; const p = tmp.set((r() - 0.5) * 0.9, 0.8, 1.3 + (r() - 0.5) * 0.6).applyMatrix4(carMat.value); dust.add(p.x, p.y, p.z, s.vel[0] * 0.9 + (r() - 0.5) * 0.7, 1.7 + 1.3 * r(), s.vel[2] * 0.9 + (r() - 0.5) * 0.7, engine.time - dt * r(), 1.2 + 1.2 * r(), 0.18, 1.0 + 0.9 * hurt, 0.24 + 0.50 * hurt, r(), C, 0.9); }
+  }
+
   const fx = {
+    crash,
     update(dt, camera, s) {
       const now = engine.time + dt; // the time the coming picture will show
       camera.updateMatrixWorld(); pos.setFromMatrixPosition(camera.matrixWorld); late.update(camera, pos, dt);
@@ -78,13 +98,13 @@ export function createFx(engine, layout, { pipes = PIPES } = {}) {
         carMat.value.compose(pos.set(s.pos[0], s.pos[1], s.pos[2]), quat.set(s.quat[0], s.quat[1], s.quat[2], s.quat[3]), one); sim.u.uCarVel.value.set(s.vel[0], s.vel[1], s.vel[2]);
         const pace = Math.hypot(s.vel[0], s.vel[2]); sim.u.uTurn.value = pace > 3 && s.angVel ? Math.max(-0.05, Math.min(0.05, s.angVel[1] / pace)) : 0;
         wheels.update(dt, now, s, engine.rain.value > 0.3 ? 1 : G.uWet.value * 0.6, r, out);
-        if (dt > 0) { tracks.update(dt, s.pos[0], s.pos[2], s.wheels, wheels.half); exhaust.update(dt, now, s, r); vapour(dt, now, s); }
+        if (dt > 0) { tracks.update(dt, s.pos[0], s.pos[2], s.wheels, wheels.half); exhaust.update(dt, now, s, r); vapour(dt, now, s); if (s.scrape > 2) rub(dt, s); smoke(dt, s, s.hurt || 0); }
       }
       if (dt > 0) { sim.u.uNow.value = now; sim.step(dt); rain.update(now); }
       const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / engine.h; dust.update(now); clods.update(now, pixel); crumbs.update(now, pixel);
     },
     setWeather(name) {
-      look = WEATHER[name] || WEATHER.bedeckt; rain.show(look.rain); air.show(look); mist.show(look.mist); sim.u.uFall.value = look.fall; leaves.draw(look.rain ? WET_LEAVES : DRY_LEAVES);
+      look = WEATHER[name] || WEATHER.bedeckt; rain.show(look.rain); air.show(look); mist.show(look.mist); sim.u.uFall.value = look.fall; leaves.draw(look.rain ? WET_LEAVES : DRY_LEAVES); late.uniforms.uAroundLight.value = look.neon || 0;
     },
     setCar(object) { object.updateMatrixWorld(true); shape.capture(object); const ends = findPipes(object); if (ends) exhaust.setPipes(ends); },
     setPipes(list) { exhaust.setPipes(list); },

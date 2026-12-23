@@ -1,6 +1,7 @@
 // Everything built by hand of man: signs, gates, shrine, bridge, fences. Positions follow the lanes, facing is local +z.
 import { clamp, rng } from '../../core/rng.js';
 import { BRIDGE, FENCES, FORD, LANTERNS, OLD_MAPLE, SHRINE, TEAHOUSE, TORII } from './design.js';
+import { HOUSES, planTown } from './town.js';
 
 const near = (road, x, z) => {
   let best = 0, bd = Infinity;
@@ -31,7 +32,8 @@ function findIsland(roads) {
 }
 
 /** Ground that has to be level before the terrain is finished. y null keeps the height found at the centre. */
-export function buildPads(roads) {
+export function buildPads(roads, seed = 7) {
+  const town = planTown(roads, seed);
   const island = findIsland(roads), r = roads.byId.schreinweg, i = near(r, SHRINE.x + 9, SHRINE.z + 30);
   // The stairway meets the lane at a right angle and climbs a straight ramp to the shrine yard.
   const foot = beside(r, i, sideOf(r, i, SHRINE.x, SHRINE.z), 2.4), l = Math.hypot(SHRINE.x - foot.x, SHRINE.z - foot.z);
@@ -43,12 +45,13 @@ export function buildPads(roads) {
     return { x0: p.x, z0: p.z, x1: x, z1: z, half: 1.5, soft: 3.2, limit: 0.34, tx: q.tx[j], tz: q.tz[j], grade: (q.y[j + 1] - q.y[j - 1]) / (2 * q.step) };
   });
   return {
-    island, stairs,
+    island, stairs, town,
     ramps: [{ x0: foot.x, z0: foot.z, x1: foot.x + Math.sin(dir) * run, z1: foot.z + Math.cos(dir) * run, half: 1.9, soft: 3 }, ...tracks],
     list: [
       { id: 'island', x: island.x, z: island.z, r: 0.5, soft: island.r + 0.3, lift: 0.2 },
       { id: 'shrine', x: SHRINE.x, z: SHRINE.z, r: SHRINE.r, soft: SHRINE.soft, y: r.y[i] + SHRINE.rise },
       { id: 'teahouse', x: TEAHOUSE.x, z: TEAHOUSE.z, r: TEAHOUSE.r, soft: 5 },
+      ...town.pads,
     ],
   };
 }
@@ -147,10 +150,20 @@ export function buildProps(roads, routes, creek, pads, ground, seed) {
     for (const o of [-half, half]) for (const side of [-1, 1]) { const p = beside(br, f + o, side, 0.7); add('signpost', p.x, p.z, heading(br, f), { text: ['Ford'], scale: 0.6, small: true }); }
   }
 
+  // The town: houses in rows, poles, wires, lanterns across the street.
+  for (const { type, x, z, rot, ...o } of [...pads.town.houses, ...pads.town.extras]) {
+    if (type === 'guardrail') { const dx = Math.sin(rot) * o.length / 2, dz = Math.cos(rot) * o.length / 2, y0 = ground(x - dx, z - dz), y1 = ground(x + dx, z + dz); o.y = (y0 + y1) / 2; o.pitch = Math.atan2(y1 - y0, o.length); }
+    add(type, x, z, rot, o);
+  }
+  for (const h of pads.town.houses) { const a = Math.max(0, h.w - h.d) / 2, b = Math.max(0, h.d - h.w) / 2, c = Math.cos(h.rot), s = Math.sin(h.rot), dx = a * c + b * s, dz = -a * s + b * c; clear(h.x - dx, h.z - dz, Math.min(h.w, h.d) / 2 + 1.1, h.x + dx, h.z + dz); }
+
+  for (const id of ['laternengasse', 'neonstrasse', 'kirschgasse']) { const r = roads.byId[id], n = Math.round(4 / r.step); for (let i = 0; i + 1 < r.n; i += n) { const j = Math.min(r.n - 1, i + n); clear(r.x[i], r.z[i], r.width[i] / 2 + 1.3, r.x[j], r.z[j]); } }
+
   // Nothing may grow into the things that stand here, nor where the game puts its two banners at a checkpoint.
   for (const p of list) {
     if (p.type === 'fence' || p.type === 'guardrail') { const c = Math.sin(p.rot) * p.length / 2, s = Math.cos(p.rot) * p.length / 2; clear(p.x - c, p.z - s, 0.2, p.x + c, p.z + s); }
     else if (p.type === 'torii') for (const s of [-1, 1]) clear(p.x + Math.cos(p.rot) * s * p.w / 2, p.z - Math.sin(p.rot) * s * p.w / 2, 0.4);
+    else if (p.type === 'wires' || p.type === 'lanternString' || HOUSES[p.type]) continue;
     else if (p.type !== 'bridge') clear(p.x, p.z, 0.4);
   }
   for (const r of routes) for (const c of r.checkpoints) for (const s of [-1, 1]) { const d = s * (c.width / 2 + 1); clear(c.x + Math.cos(c.heading) * d, c.z - Math.sin(c.heading) * d, 0.8); }
@@ -169,6 +182,8 @@ export function addPropColliders(props, col) {
   const across = (p, d) => [p.x + Math.cos(p.rot) * d, p.z - Math.sin(p.rot) * d];
   const along = (p, d) => [p.x + Math.sin(p.rot) * d, p.z + Math.cos(p.rot) * d];
   for (const l of props.lanterns) col.circle('stone', l.x, l.z, 0.36);
+  // Things that stick out of a row of houses get slanted sides, so a car that scrapes along the fronts is led around them and not stopped dead.
+  const lead = (kind, p, xs, back, front, r) => { const at = (x, z) => [p.x + x * Math.cos(p.rot) + z * Math.sin(p.rot), p.z - x * Math.sin(p.rot) + z * Math.cos(p.rot)], [a, b] = xs; for (const s of [-1, 1]) col.capsule(kind, ...at(s * a, back), ...at(s * b, front), r); if (b > 0) col.capsule(kind, ...at(-b, front), ...at(b, front), r); };
   for (const p of props.list) {
     if (p.type === 'signShelter') col.circle('post', p.x, p.z, 0.12);
     else if (p.type === 'oldMaple') col.circle('tree', p.x, p.z, 0.8);
@@ -181,6 +196,10 @@ export function addPropColliders(props, col) {
     else if (p.type === 'mailbox') col.circle('post', p.x, p.z, 0.22);
     else if (p.type === 'bench') col.box('fence', p.x, p.z, 0.85, 0.25, p.rot);
     else if (p.type === 'shrine' || p.type === 'teahouse') col.box('building', p.x, p.z, p.w / 2, p.d / 2, p.rot);
+    else if (HOUSES[p.type]) col.box('building', p.x, p.z, p.w / 2, p.d / 2, p.rot);
+    else if (p.type === 'utilityPole') lead('post', p, [1.8, 0], -0.52, 0.02, 0.15);
+    else if (p.type === 'vending') lead('fence', p, [2.3, 0.42], -0.40, 0.28, 0.08);
+    else if (p.type === 'lanternString') for (const s of [-1, 1]) { const [x, z] = across(p, s * p.w / 2); lead('post', { x, z, rot: p.rot - s * Math.PI / 2 }, [1.5, 0], -0.32, 0, 0.07); }
     else if (p.type === 'fence' || p.type === 'guardrail') col.capsule(p.type === 'fence' ? 'fence' : 'rail', ...along(p, -p.length / 2), ...along(p, p.length / 2), 0.09);
     else if (p.type === 'bridge') for (const s of [-1, 1]) {
       const [ax, az] = across(p, s * (p.w / 2 + 0.2)), dx = Math.sin(p.rot) * p.length / 2, dz = Math.cos(p.rot) * p.length / 2;

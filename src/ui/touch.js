@@ -1,10 +1,10 @@
-// Touch controls. Left: one analog steering strip. Right: two pedals and the handbrake lever. Every control follows its own finger.
+// Touch controls. Left: one analog steering strip. Right: two pedals, the handbrake lever and the nitro button. Every control follows its own finger.
 import { h, icon } from './dom.js';
 import { ICONS } from './brand.js';
 
 export function createTouch(emit, onPause) {
   // The same object is sent every time, so a moving finger creates no garbage.
-  const out = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
+  const out = { steer: 0, throttle: 0, brake: 0, handbrake: 0, nitro: 0 };
   const send = () => emit('touch', out);
   const releases = [];
 
@@ -31,10 +31,10 @@ export function createTouch(emit, onPause) {
   const tap = (name, label, svg, fn) => h('button.tap.is-' + name, { type: 'button', 'aria-label': label, onclick: fn }, icon(svg));
 
   const el = h('div.touch', {}, steer,
-    pedal('hand', 'Handbrake', 'handbrake', icon(ICONS.handbrake)), pedal('brake', 'Brake', 'brake', ribs(3)), pedal('gas', 'Throttle', 'throttle', ribs(5)),
+    pedal('hand', 'Handbrake', 'handbrake', icon(ICONS.handbrake)), pedal('brake', 'Brake', 'brake', ribs(3)), pedal('gas', 'Throttle', 'throttle', ribs(5)), pedal('nitro', 'Nitro', 'nitro', icon(ICONS.nitro)),
     tap('camera', 'Change camera', ICONS.camera, () => emit('camera')), tap('pause', 'Pause', ICONS.pause, onPause));
 
   // Only a control that is really held sends something, so a desktop is never taken for a touch device.
-  const reset = () => { const used = out.steer || out.throttle || out.brake || out.handbrake; releases.forEach(f => f()); if (used) send(); };
+  const reset = () => { const used = out.steer || out.throttle || out.brake || out.handbrake || out.nitro; releases.forEach(f => f()); if (used) send(); };
   return { el, reset, destroy() { releases.length = 0; } };
 }

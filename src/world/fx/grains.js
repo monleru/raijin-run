@@ -27,7 +27,7 @@ vec3 path(float age,out float turn){
 }
 mat3 spinMat(vec3 a,float t){ float c=cos(t), s=sin(t); vec3 k=a*(1.-c); return mat3(k.x*a.x+c,k.x*a.y+a.z*s,k.x*a.z-a.y*s, k.y*a.x-a.z*s,k.y*a.y+c,k.y*a.z+a.x*s, k.z*a.x+a.y*s,k.z*a.y-a.x*s,k.z*a.z+c); }
 mat3 pose(float age,float turn){
-  if(gC.w>1.5&&gC.w<2.5){ vec3 y=normalize(speedAt(gB.xyz,gC.y,max(age,0.))), x=normalize(cross(y,vec3(.31,.1,.94))); return mat3(x,y,cross(x,y)); }
+  if((gC.w>1.5&&gC.w<2.5)||gC.w>3.5){ vec3 y=normalize(speedAt(gB.xyz,gC.y,max(age,0.))), x=normalize(cross(y,vec3(.31,.1,.94))); return mat3(x,y,cross(x,y)); }
   vec3 ax=normalize(hash32(vec2(gC.z*311.,7.))-.5); return spinMat(ax,gC.z*40.+turn*(6.+22.*fract(gC.z*17.)));
 }
 void vertexObject(inout Vertex v){
@@ -36,7 +36,7 @@ void vertexObject(inout Vertex v){
   // Never thinner than the pixel grid can hold, otherwise far crumbs flicker.
   float turn; vec3 at=path(age,turn); float d=distance(at,uCam); grainSize=max(grainSize,min(d*uPixel*.55,gC.x*2.2)); if(d<.3) grainSize=0.;
   // Chips are flat splinters, drops are drawn out along their way, everything else is a lump.
-  vec3 shape=mix(vec3(.65),vec3(1.15),h); if(gC.w>2.5) shape*=vec3(1.,.16,.34); else if(gC.w>1.5) shape=vec3(.7,1.+min(length(gB.xyz)*.5,3.),.7);
+  vec3 shape=mix(vec3(.65),vec3(1.15),h); if(gC.w>3.5) shape=vec3(.5,2.+min(length(gB.xyz)*.8,9.),.5); else if(gC.w>2.5) shape*=vec3(1.,.16,.34); else if(gC.w>1.5) shape=vec3(.7,1.+min(length(gB.xyz)*.5,3.),.7);
   mat3 M=pose(age,turn); grainLocal=v.pos*shape; v.pos=at+M*grainLocal*grainSize; v.nrm=M*v.nrm; v.origin=at;
 }
 vec3 vertexWorld(vec3 wp,Vertex v,float t){ if(t>=uTime||grainSize==0.) return wp; float turn; vec3 at=path(max(t-gA.w,0.),turn); return at+pose(t-gA.w,turn)*grainLocal*grainSize; }`;
@@ -46,6 +46,7 @@ void surface(inout Surface s){
   float kind=vGrain.y, n=hash11(vGrain.x*53.);
   if(kind<.5){ s.albedo=mix(vec3(.050,.036,.025),vec3(.105,.078,.055),n); s.roughness=.95; }                                     // soil
   else if(kind<1.5){ s.albedo=mix(vec3(.13,.125,.115),vec3(.24,.225,.20),n)*(n>.85?1.5:1.); s.roughness=.7; }                   // stone
+  else if(kind>3.5){ s.albedo=vec3(.02); s.roughness=1.; s.emissive=mix(vec3(1.,.36,.07),vec3(1.,.78,.42),n)*14.; }                                 // glowing spark
   else if(kind>2.5){ s.albedo=mix(vec3(.17,.105,.055),vec3(.30,.235,.155),n)*(.8+.4*hash11(vGrain.x*91.)); s.roughness=.85; }      // fresh wood and dry leaf
   else { s.albedo=vec3(.030,.030,.029); s.roughness=.12; s.f0=.055; s.trans=vec3(.16); s.normal=normalize(s.normal+normalize(uCam-vWP)*.6); } // muddy water
 }`;
@@ -60,7 +61,7 @@ export class Grains {
     this.mesh = new THREE.Mesh(g, this.material.main); this.mesh.name = `fx:${name}`; this.mesh.frustumCulled = false; this.mesh.userData.cascades = [0];
     applyMaterial(this.mesh, this.material, { probe: false, shadow: !fine }); engine.addMesh(this.mesh); this.mesh.visible = false;
   }
-  /** kind: 0 soil, 1 stone, 2 water, 3 chip */
+  /** kind: 0 soil, 1 stone, 2 water, 3 chip, 4 spark */
   add(x, y, z, vx, vy, vz, birth, life, size, drag, seed, kind) {
     const i = this.ring.spawn(birth + life), d = this.ring.data;
     d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = birth; d[i + 4] = vx; d[i + 5] = vy; d[i + 6] = vz; d[i + 7] = life; d[i + 8] = size; d[i + 9] = drag; d[i + 10] = seed; d[i + 11] = kind;

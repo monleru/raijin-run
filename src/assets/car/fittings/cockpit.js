@@ -30,7 +30,7 @@ function dashboard() {
   const red = pad(dash, 0.075, 0.415, 0.50, 0.66, 0.006, 22, 8), strip = surf(raise((a, b) => dash(lerp(0.075, 0.415, a), lerp(0.685, 0.735, b)), 0.0015), 22, 2, { toward: inside });
   const sew = [seam(dash, t => [lerp(0.03, 0.97, t), 0.405], 60, 0.0002), seam(dash, t => [lerp(0.085, 0.405, t), 0.487], 26, 0.0002), seam(dash, t => [lerp(0.085, 0.405, t), 0.672], 26, 0.0002)];
   // Brand script on the passenger side.
-  const h = 0.016, W = textWidth('HAYATE', 0.55) * h, name = lettering('HAYATE', (a, b, k) => { const u = (0.705 - 0.36 - (a * h - W / 2)) / 1.41, v = 0.605 - b * h * 1.55; return raise(dash, 0.0046 + 0.0022 * k)(u, v); }, { weight: 0.15, track: 0.55, slant: 0.2 });
+  const h = 0.016, W = textWidth('RAIJIN', 0.55) * h, name = lettering('RAIJIN', (a, b, k) => { const u = (0.705 - 0.36 - (a * h - W / 2)) / 1.41, v = 0.605 - b * h * 1.55; return raise(dash, 0.0046 + 0.0022 * k)(u, v); }, { weight: 0.15, track: 0.55, slant: 0.2 });
   // Round air vents: two in the middle, one near each door.
   const ring = [], black = [], fins = [];
   for (const u of [0.462, 0.538, 0.055, 0.945]) {

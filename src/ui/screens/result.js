@@ -2,8 +2,8 @@
 import { h, icon, time, delta, points } from '../dom.js';
 import { t } from '../lang.js';
 import { medal } from '../brand.js';
-import { MEDALS } from '../data.js';
-import { entry, hints } from '../widgets.js';
+import { MEDALS, PLAY, SHARE } from '../data.js';
+import { entry, linkEntry, hints } from '../widgets.js';
 
 /**
  * time:  { mode: 'time', route, name, time, best (old one or null), medal, sections: [{ name, time, delta }], next: { medal, value } }
@@ -19,6 +19,8 @@ export function result(ctx, d = {}) {
     : diff == null ? (drift ? 'Your first best score' : 'Your first best time')
     : better ? (drift ? t('New best score, {0} points more', points(diff)) : t('New best time, {0} faster', plain(diff)))
       : (drift ? t('Best score stays at {0}', points(d.best)) : t('{0} behind your best time', plain(diff)));
+  // The post window of X with the result filled in. The player reads it and sends it, or not.
+  const share = () => { const text = SHARE[drift ? 'drift' : 'time'].replace('{value}', fmt(value)).replace('{route}', d.name || 'the lanes'); return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(PLAY)}`; };
   const quit = to => () => { ctx.emit('quit', { to }); ctx.go(to, { mode: d.mode, route: d.route }); };
 
   const section = s => h('tr', {}, h('th', { scope: 'row' }, s.name), h('td.t', {}, time(s.time)),
@@ -33,7 +35,7 @@ export function result(ctx, d = {}) {
     h('header', {}, h('h1', {}, done ? fmt(value) : 'No result'), h('p.sub', {}, d.name || ''), h('p', { class: better ? 'news is-best' : 'news' }, news)),
     h('div.prize', {}, icon(medal(d.medal), 'coin'), h('p', {}, h('b', {}, d.medal ? MEDALS[d.medal] : 'No medal yet'), d.next && h('span', {}, t(drift ? '{0} from {1}' : '{0} up to {1}', t(MEDALS[d.next.medal]), fmt(d.next.value))))),
     body,
-    h('nav.actions', {}, entry('Again', () => ctx.send('restart')), entry('Other route', quit('routes')), entry('Main menu', quit('menu'))),
+    h('nav.actions', {}, entry('Again', () => ctx.send('restart')), done && value ? linkEntry('Share on X', share()) : null, entry('Other route', quit('routes')), entry('Main menu', quit('menu'))),
     hints(['ok', 'Select']));
   return { el, first: el.querySelector('.actions .entry'), back: quit('menu') };
 }

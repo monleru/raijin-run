@@ -1,5 +1,5 @@
 {
-  "name": "komorebi",
+  "name": "raijin-run",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,6 +12,6 @@
     "puppeteer-core": "^26.3.0",
     "three": "^0.188.0"
   },
-  "description": "A photoreal driving game in a Japanese forest. three.js, every mesh, texture and sound made in code.",
+  "description": "An arcade driving game in a neon Japanese town at night and the forest around it. three.js, every mesh, texture and sound made in code.",
   "license": "MIT"
 }

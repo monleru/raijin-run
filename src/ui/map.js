@@ -56,6 +56,13 @@ function smooth(p, X, Y) {
   return d + `L${X(p[p.length - 2])} ${Y(p[p.length - 1])}`;
 }
 
+/** The whole road net with its lanterns, lit ones glow. 200 x 100 units, cut to the middle of the map. */
+export function lanternMap(map) {
+  let half = 1; for (const r of map.roads) for (const v of r.pts) half = Math.max(half, Math.abs(v));
+  const k = 116 / (half * 2), X = v => +(100 + v * k * 1.45).toFixed(1), Y = v => +(50 + v * k * 0.78).toFixed(1); // drawn as if seen from the side, so it fits the flat picture
+  return `<svg class="route" viewBox="0 0 200 100" aria-hidden="true" focusable="false">${map.roads.map(r => `<path class="r-road" d="${smooth(r.pts, X, Y)}"/>`).join('')}${map.lanterns.map(l => `<circle class="r-lamp${l.found ? ' is-lit' : ''}" cx="${X(l.x)}" cy="${Y(l.y)}" r="${l.found ? 3 : 2.4}"/>`).join('')}</svg>`;
+}
+
 /** Drawing of one route on top of the road net, fitted into w x h units. small = only the line. */
 export function routeDrawing(map, route, { w = 100, h: H = 70, pad = 6, small = false } = {}) {
   const p = route.pts;

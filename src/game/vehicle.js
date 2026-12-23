@@ -2,7 +2,7 @@
 //
 //   const vehicle = createVehicle({ spec: CAR, world });
 //   vehicle.reset(x, z, heading, speed);     heading 0 looks along +Z, positive turns left (towards +X). speed in m/s, default 0
-//   vehicle.step(dt, input);                 input { throttle, brake, handbrake 0..1, steer -1..1 (+ = left), gearUp, gearDown, autoGears }
+//   vehicle.step(dt, input);                 input { throttle, brake, handbrake 0..1, steer -1..1 (+ = left), gearUp, gearDown, autoGears, boost 0..1 }
 //                                            autoGears: holding the brake at a stop drives backwards, except with the handbrake on (parked)
 //   vehicle.state                            see createState() below, interpolated for rendering
 //   vehicle.isStuck, vehicle.recover()       recover() puts the car back on the last good spot of its track
@@ -80,7 +80,8 @@ const createState = () => ({
   accelG: [0, 0],              // smoothed, [towards the left side, forward]
   driftAngle: 0,               // nose against travel direction, + = nose turned left
   airborne: false, airTime: 0,
-  impact: 0, impactPos: [0, 0, 0], impactKind: '', // strongest hit of this frame as velocity change in m/s, 'solid' or 'ground'
+  boost: 0,                    // nitro thrust 0..1, for flames, camera and sound
+  impact: 0, impactPos: [0, 0, 0], impactKind: '', impactWhat: '', scrape: 0, // strongest hit of this frame as velocity change in m/s, 'solid' or 'ground'
 });
 
 export function createVehicle({ spec, world, tune = TUNE }) {
@@ -110,6 +111,7 @@ export function createVehicle({ spec, world, tune = TUNE }) {
     tractionLimit: 0.5,                             // allowed drive slip relative to the peak slip
     accLat: 0, accLong: 0,                          // smoothed, in g
     frontGrip: 0.8, frontPeak: 0.23,                // what the steering expects from the front tyres
+    boost: 0,
     planeX: 0, planeZ: 0, planeH: 0,                // ground plane below the car
   };
 
@@ -264,6 +266,12 @@ export function createVehicle({ spec, world, tune = TUNE }) {
     b.tx -= arm * b.Xx; b.ty -= arm * b.Xy; b.tz -= arm * b.Xz;
   }
 
+  // Nitro pushes at the centre of gravity along the nose, so a slide is pulled round the bend. It fades out towards its top speed.
+  function thrust(power) {
+    const b = body, f = b.mass * tune.boost.accel * power * clamp(1 - m.forward / tune.boost.topSpeed, 0, 1);
+    b.fx += f * b.Zx; b.fy += f * b.Zy; b.fz += f * b.Zz;
+  }
+
   function substep(h, input) {
     const b = body;
     prev[0] = b.px; prev[1] = b.py; prev[2] = b.pz; prev[3] = b.qx; prev[4] = b.qy; prev[5] = b.qz; prev[6] = b.qw;
@@ -303,6 +311,7 @@ export function createVehicle({ spec, world, tune = TUNE }) {
 
     b.fy -= b.mass * g;
     aero();
+    if (input.boost > 0 && onGround > 1) thrust(input.boost);
     if (onGround === 0) { m.airTime += h; levelInAir(); } else m.airTime = 0;
     stabilise(onGround);
 
@@ -362,10 +371,11 @@ export function createVehicle({ spec, world, tune = TUNE }) {
     s.speed = m.forward; s.rpm = drive.rpm; s.gear = drive.gear;
     s.throttle = steering.throttle; s.brake = steering.brake; s.handbrake = steering.hand; s.steer = steering.angle;
     s.engineLoad = drive.load; s.shifting = drive.shiftTimer > 0 ? drive.shiftDir : 0; s.limiter = drive.cut > 0;
-    s.reversing = drive.gear < 0; s.braking = steering.brake > 0.05; s.tractionCut = drive.traction;
+    s.reversing = drive.gear < 0; s.boost = m.boost; s.braking = steering.brake > 0.05; s.tractionCut = drive.traction;
     s.accelG[0] = m.accLat; s.accelG[1] = m.accLong;
     s.driftAngle = m.drift; s.airborne = m.airTime > 0.06; s.airTime = m.airTime;
     s.impact = contacts.hit; s.impactKind = contacts.hit > 0 ? contacts.hitKind : '';
+    s.impactWhat = contacts.hit > 0 ? contacts.hitWhat : ''; s.scrape = contacts.hit > 0 && contacts.hitKind === 'solid' && contacts.touching < 0.03 ? Math.abs(m.forward) : 0; // sliding along something solid, m/s
     for (let i = 0; i < 3; i++) s.impactPos[i] = contacts.hitPos[i];
     for (let i = 0; i < 4; i++) {
       const w = wheels[i], o = s.wheels[i];
@@ -394,7 +404,7 @@ export function createVehicle({ spec, world, tune = TUNE }) {
       b.vx = b.Zx * speed; b.vy = b.Zy * speed; b.vz = b.Zz * speed;
       for (const w of wheels) { w.reset(); w.omega = speed / w.radius; }
       steering.reset(); drive.reset(speed); contacts.reset();
-      m.rest = m.airTime = m.stuckTime = m.flipTime = m.drift = m.driftRate = m.yawRate = m.travelTurn = m.accLat = m.accLong = m.side = 0;
+      m.rest = m.airTime = m.stuckTime = m.flipTime = m.drift = m.driftRate = m.yawRate = m.travelTurn = m.accLat = m.accLong = m.side = m.boost = 0;
       m.forward = speed;
       m.trailTimer = 0; vehicle.isStuck = false;
       prev[0] = b.px; prev[1] = b.py; prev[2] = b.pz; prev[3] = b.qx; prev[4] = b.qy; prev[5] = b.qz; prev[6] = b.qw;
@@ -405,7 +415,7 @@ export function createVehicle({ spec, world, tune = TUNE }) {
     step(dt, input) {
       contacts.hit = 0;
       if (!(dt > 0)) dt = 0; // also NaN, which would stop the clock for good
-      m.rest += Math.min(dt, 0.1);
+      m.rest += Math.min(dt, 0.1); m.boost = input.boost || 0;
       nearSolid = contacts.near(m.rest + H);
       while (m.rest >= H) { m.rest -= H; substep(H, input); }
       if (!finite()) vehicle.recover();

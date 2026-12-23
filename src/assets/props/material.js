@@ -57,7 +57,8 @@ vec3 vertexWorld(vec3 wp,Vertex v,float t){
 }`;
 
 const SURFACE = COMMON + /* glsl */`
-uniform sampler2D tText; uniform float uNight; uniform vec2 uFire;
+uniform sampler2D tText,tSign;
+const vec3 TONE[6]=vec3[6](vec3(1.),vec3(.95,.74,.46),vec3(.66,.76,.84),vec3(.92,.58,.46),vec3(.58,.78,.68),vec3(1.,.90,.70)), CAN[3]=vec3[3](vec3(.95,.06,.05),vec3(.96),vec3(.05,.20,.75)); uniform float uNight; uniform vec2 uFire;
 void surface(inout Surface s){
   int layer=int(vMat.x+.5), part=int(vMat.w+.5); vec4 look=LOOK[layer]; vec3 G=s.normal, uvw=vec3(vUV,float(layer)); float dist=distance(uCam,vWP), wear=vMat.y/255., moss=vMat.z/255., age=vTxt.w, ao=min(vCol.a*2.,1.);
   vec4 c=texture(tCol,uvw), n=texture(tNrm,uvw); vec2 rg=n.rg; rg+=(texture(tNrm,vec3(vUV*4.7+.37,float(layer))).rg-.5)*.45*smoothstep(7.,2.,dist);
@@ -90,12 +91,26 @@ void surface(inout Surface s){
   if(part==${PART.window}){ // paper; the lattice is also drawn here, so that thin bars do not break up far away
     vec2 q=vTxt.xy-vec2(.5,.45), cells=vec2(mod(vMat.y+.5,16.),(vMat.y+.5)/16.); cells=floor(cells); vec2 at=((vTxt.xy-.5)*1.6+.5)*cells, w=fwidth(at)+1e-5, d=abs(fract(at+.5)-.5), bar=clamp((.026-d)/w+.5,vec2(0.),vec2(1.))*step(.5,cells); float open=(1.-bar.x)*(1.-bar.y), paper=.22+.78*saturate(luma(s.albedo)*1.8); // a dark doorway only glimmers
     if(cells.x<.5) paper*=mix(.38,1.05,abs(dot(G,normalize(uCam-vWP)))); s.albedo=mix(vec3(.05,.036,.026),s.albedo,open); s.trans=vec3(.24,.20,.14)*open; s.roughness=.85; s.emissive=open*paper*vec3(1.,.50,.19)*uNight*uFire.y*.21*(.35+.9*exp(-dot(q,q)*3.))*(.86+.28*big); }
+  if(part==${PART.paint}) s.albedo*=TONE[clamp(int(vPar.y+.5),0,5)];
+  if(part==${PART.can}) s.albedo*=CAN[clamp(int(vPar.y+.5),0,2)];
+  if(part==${PART.neon}){ s.albedo=min(vCol.rgb*2.,vec3(1.))*.8; s.roughness=.4; s.normal=G; s.emissive=vCol.rgb*2.*(.12+uNight*(.22+.75*wear)); }
+  if(part==${PART.glass}){ // shop window: glass by day, a lit room with shelves and people by night
+    vec2 q=(vTxt.xy-.5)*1.6+.5, cells=floor(vec2(mod(vMat.y+.5,16.),(vMat.y+.5)/16.)), at=q*cells, w=fwidth(at)+1e-5, d=abs(fract(at+.5)-.5), bar=clamp((.022-d)/w+.5,vec2(0.),vec2(1.))*step(.5,cells); float open=(1.-bar.x)*(1.-bar.y), id=floor(vTxt.w*97.)+floor(vSeed*4096.);
+    vec3 v=normalize(vWP-uCam); vec3 T=normalize(cross(vec3(0.,1.,0.),G)); vec2 deep=q+vec2(dot(v,T),v.y)/max(.25,-dot(v,G))*vec2(.16,.10); // the back of the room moves behind the glass
+    float col=floor(deep.x*11.), h=hash12(vec2(col,id)), shelf=floor(deep.y*6.), good=hash12(vec2(floor(deep.x*46.),shelf+id*3.)); float lamp=.55+.75*smoothstep(.35,1.05,deep.y), body=smoothstep(.02,-.02,deep.y-(.20+.42*h*step(.35,h)));
+    vec3 room=mix(vec3(1.,.62,.30),vec3(.86,.95,1.),step(.58,hash11(id*.37)))*lamp; vec3 wares=.5+.5*cos(6.283*(good+vec3(0.,.33,.67))); room*=mix(vec3(1.),wares*.8+.15,step(fract(deep.y*6.),.62)*step(.25,good)*step(deep.y,.70)*.6); room*=1.-body*.72; float on=step(.14,hash11(id*.73+2.));
+    s.albedo=mix(vec3(.05),mix(vec3(.030,.036,.040),room*.10,.6),open); s.normal=G; s.roughness=mix(.6,.12,open); s.sheen=0.; s.emissive=open*room*(.012+uNight*mix(.02,.36,on)); }
+  if(part==${PART.sign}){ // lit sign boards: wide pictures in the upper half of the atlas, tall ones below; the rim of the box is dark
+    s.normal=G; s.roughness=.35; if(vTxt.x+vTxt.y<=0.) s.albedo=vec3(.05);
+    else { float code=vMat.y+.5, id=code>219.?13.+floor(vPar.y+.5):mod(floor(code)-200.,10.)<1.?vRow.x:mod(floor(code)-200.,10.)<2.?vRow.y:vRow.z; bool tall=code>209.; id=code>219.?id:mod(id*7.+(tall?floor(code)*5.:0.),tall?13.:16.); id=floor(id+.5); vec2 q=clamp(vTxt.xy,.004,.996);
+      vec2 uv=tall?vec2((mod(id,8.)+q.x)/8.,.5-(floor(id/8.)+1.-q.y)*.25):vec2((mod(id,4.)+q.x)*.25,1.-(floor(id*.25)+1.-q.y)*.125);
+      vec3 c3=texture(tSign,uv).rgb; s.albedo=c3*.75; s.emissive=c3*(.10+uNight*.30); } }
   if(part==${PART.cloth}||part==${PART.ropeCloth}) s.trans=s.albedo*.45;
 }`;
 
 export class PropMaterials {
   constructor(tex) {
-    this.uniforms = { tCol: { value: tex.color }, tNrm: { value: tex.normal }, tText: { value: null }, tParam: { value: null }, uNight: { value: 0 }, uFire: { value: new THREE.Vector2(0, 1) } };
+    this.uniforms = { tCol: { value: tex.color }, tNrm: { value: tex.normal }, tText: { value: null }, tSign: { value: null }, tParam: { value: null }, uNight: { value: 0 }, uFire: { value: new THREE.Vector2(0, 1) } };
   }
   /** Prop surface. base: nominal size [w, h, length] that instances stretch; reach: height of soil splashes; conform: 0..1 follows the ground. */
   prop({ name, base = null, perInstance = false, reach = 0.09, conform = 0, side } = {}) {

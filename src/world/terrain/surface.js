@@ -54,6 +54,9 @@ Site siteAt(vec2 P){
   s.w[${L.moss}]=off*smoothstep(.45,.95,s.moss*.75+s.wet*.35+(s.m2.b-.5)*.6)*smoothstep(.30,.62,s.m4.g*.45+s.m3.r*.55)*mix(1.05,.5,open); // small tufts, not one blot
   s.w[${L.gravel}]=s.rim*(.62+.55*s.m2.g)*(1.-s.press*.2)*(1.-.72*smoothstep(.45,.85,s.litter))+off*e.b*.6+s.core*dry*(1.-s.rut*.9)*(1.-.6*cover)*(.50+.34*smoothstep(.36,.66,s.m2.g*.55+s.m3.r*.45))+way*s.rut*(1.-s.rut)*.55; // grit, thickest where the wheels push it aside
   s.w[${L.stony}]=max(off*smoothstep(.25,.85,s.rock+(s.m3.r-.5)*.6)*1.2,s.water*1.3);
+  if(P.x>22.&&P.x<190.&&P.y>-14.&&P.y<300.){ // the town (world/layout/town.js): paved from wall to wall, leaves only blow together along the houses
+    float te=texture(uMaskTex,vec3((P-uWorld.xy)*uWorld.z,0.)).a*32.-8., k=smoothstep(1.05,.85,te); for(int i=0;i<10;i++) s.w[i]*=1.-k; s.w[${L.asphalt}]+=k; s.w[${L.litter}]+=k*1.5*smoothstep(.60,.70,s.m2.b*.55+s.m3.g*.45)*smoothstep(-1.4,.4,te);
+    s.core=max(s.core,k); s.rim*=1.-k; s.rut*=1.-k*.8; s.litter*=1.-k; s.edge=mix(s.edge,te,k); }
   return s; }
 `;
 
@@ -134,6 +137,10 @@ void surface(inout Surface s){
   float soil=max(way,max(a.rim*.8,steep*.65)*(1.-saturate(a.w[${L.asphalt}])))*(1.-leafy);
   alb*=mix(vec3(1.),vec3(.64,.575,.495),soil); alb*=1.-track*mix(.36,.44,leafy); ao=mix(ao,1.,a.rut*.35); // damp brown earth, darker where it is rolled hard
   if(dist>14.) alb*=1.-.50*smoothstep(14.,42.,dist)*(1.-saturate(max(a.core,a.rim)))*(1.-.85*saturate(skyVisSH(vWP,.3).w*2.2-.25));
+  // Streets of the town: a worn white line on both sides, light slabs for walkers outside of it.
+  float street=saturate(a.w[${L.asphalt}])*step(-14.,P.y)*step(22.,P.x)*step(P.y,300.)*step(P.x,190.);
+  if(street>.01){ float w=fwidth(a.edge)+.01, on=smoothstep(-1.62-w,-1.62+w,a.edge)*(1.-smoothstep(-1.49-w,-1.49+w,a.edge)), walk=smoothstep(-1.5-w,-1.5+w,a.edge);
+    vec2 slab=abs(fract(P/.6)-.5); float joint=smoothstep(.47,.495,max(slab.x,slab.y))*smoothstep(22.,8.,dist); alb=mix(alb,mix(vec3(.20,.195,.185),vec3(.27,.26,.245),a.m3.r)*(.75+.5*hgt)*(1.-.5*joint),street*walk*(1.-leafy)*.85); alb=mix(alb,vec3(.52,.51,.48)*(.7+.5*hgt),street*on*smoothstep(.30,.55,a.m3.g*.6+hgt*.4)*(1.-leafy)); }
   // Tyre tracks: high grains stay dry, so the print breaks up at its edge.
   float print=smoothstep(.10,.72,a.press+(.5-hgt)*.55*step(.02,a.press)), skid=smoothstep(.08,.75,a.skid+(.5-hgt)*.5*step(.02,a.skid));
   alb*=1.-print*mix(.16,.30,leafy); alb=mix(alb,alb*vec3(.66,.62,.58),skid*.8); alb*=1.+berm*.20; ao=mix(ao,mix(ao,1.,.5),print)*(1.-berm*.15);

@@ -17,6 +17,8 @@ export const NODES = {
   south: { x: 4, z: 306, dx: 0, dz: 1, y: 9.6, grade: -0.02, width: 6.2, shared: 30 },
   west: { x: -262, z: -44, dx: -1, dz: 0, y: 11, grade: -0.012, width: 6.2, shared: 36 },
   east: { x: 262, z: -82, dx: 1, dz: 0, y: 29, grade: 0.04, width: 6.2, shared: 42 },
+  townNorth: { x: 98, z: 38, dx: 0, dz: 1, y: 18, grade: -0.02, width: 10, shared: 24 },
+  townSouth: { x: 98, z: 226, dx: 0, dz: 1, y: 13.4, grade: -0.02, width: 10, shared: 18 },
 };
 
 // Way points: [x, z, corner radius, height or null, lane width or null]. The corners become arcs with eased entries.
@@ -57,6 +59,15 @@ export const ROADS = [
       [-312, -250, 34, 43, 6.0], [-222, -264, 22, 36.6, 7.0], [-222, -224, 22, 34, 7.0], [-284, -208, 60, 28.6, 5.8],
       [-342, -164, 34, 21.6, 6.0], [-312, -44, 44, 11.4, 5.8],
     ] },
+  // The town: two loops that share the middle street. All of them are paved, the outer metre and a half on each side is the walkway.
+  { id: 'torgasse', name: 'Gate Lane', from: ['forkEast', 1], to: ['townNorth', 1], width: 7, paved: 30,
+    points: [[97.5, -36, 24, 17.8, 7.4]] },
+  { id: 'laternengasse', name: 'Lantern Street', from: ['townNorth', 1], to: ['townSouth', 1], width: 10, paved: 0,
+    points: [[111, 96, 58, 16.6], [88, 164, 58, 14.8]] },
+  { id: 'neonstrasse', name: 'Neon Street', from: ['townSouth', 1], to: ['townNorth', 1], width: 10.4, paved: 0,
+    points: [[98, 268, 21, 13], [150, 266, 22, 14], [157, 176, 80, 17.4], [147, 90, 90, 18.6], [151, 0, 21, 19.4], [98, 1, 20, 18.8]] },
+  { id: 'kirschgasse', name: 'Canal Lane', from: ['townSouth', 1], to: ['townNorth', 1], width: 9.4, paved: 0,
+    points: [[98, 270, 21, 12.8], [50, 268, 21, 12], [58, 196, 60, 12.8], [44, 116, 70, 14.4], [50, -1, 19, 18.4], [98, 1, 20, 18.8]] },
 ];
 
 // Short vertical features on top of the smooth profile: gaussian humps, height in m, sigma in m. `fall` is a longer sigma for the far side,
@@ -72,9 +83,14 @@ export const ASPHALT = { road: 'kammweg', from: [286, -374], to: [98, -374] };
 
 // Three closed races. Every leg is a road id, a leading minus means driven against its direction.
 export const ROUTES = [
+  { id: 'laternenstadt', name: 'Lantern Town', legs: ['laternengasse', 'neonstrasse'], startAt: [101, 62] },
+  { id: 'neonacht', name: 'Neon Eight', legs: ['laternengasse', 'neonstrasse', 'laternengasse', 'kirschgasse'], startAt: [101, 62] },
   { id: 'waldrunde', name: 'Forest Loop', legs: ['-zedernlane', 'gabelwest', 'ahornweg', 'bachweg'], startAt: [6, 86] },
   { id: 'schreinpfad', name: 'Shrine Trail', legs: ['-zedernlane', 'gabelost', 'hangweg', 'schreinweg'], startAt: [6, 86] },
   { id: 'bergkamm', name: 'High Ridge', legs: ['gabelnord', 'hangweg', 'kammweg', '-ahornweg'], startAt: [-92, 3] },
+  { id: 'talfahrt', name: 'Ridge Descent', legs: ['ahornweg', '-kammweg', '-hangweg', '-gabelnord'], startAt: [-60, -4] },
+  // Every lane of the forest in one lap. Some lanes come twice, so whoever follows this route must search near the last index.
+  { id: 'grandtour', name: 'Grand Tour', legs: ['-zedernlane', 'gabelost', 'hangweg', 'kammweg', '-ahornweg', '-gabelwest', 'zedernlane', '-schreinweg', '-hangweg', '-gabelnord', 'ahornweg', 'bachweg'], startAt: [6, 86] },
 ];
 
 // Creek centreline: [x, z, water level, water width, fall]. It enters in the west, passes below the bridge and over the ford.
@@ -165,7 +181,7 @@ export const SCENES = [
   ['kehre', 'bergkamm', 262, -223], ['asphalt', 'bergkamm', 230, -388], ['aussicht', 'bergkamm', 104, -374], ['kuppe', 'bergkamm', -148, -382],
 ];
 
-// The twelve lanterns to find: [x, z, name, hint]. Each one can be reached by car.
+// The lanterns to find, twelve in the forest and four in the town: [x, z, name, hint]. Each one can be reached by car.
 export const LANTERNS = [
   [-49, -27, 'Leaf wall lantern', 'West of the old maple the dark wall of leaves opens up.'],
   [34, 142, 'Cedar lantern', 'Between the tall trunks east of Cedar Lane.'],
@@ -179,4 +195,8 @@ export const LANTERNS = [
   [74, -358, 'Summit lantern', 'At the lookout under the open sky.'],
   [-368, -352, 'Western lantern', 'Behind the jump, where the ridge falls away.'],
   [-252, -190, 'Spring lantern', 'Below the last hairpin on the western slope.'],
+  [105, 34, 'Gate lantern', 'Beside the lane where it enters the town.'],
+  [91, 33, 'Canal lantern', 'Where Canal Lane turns off, before the first houses.'],
+  [91, 231, 'Market lantern', 'At the lower end of Lantern Street.'],
+  [105.2, 235, 'Neon lantern', 'Where Neon Street begins.'],
 ];

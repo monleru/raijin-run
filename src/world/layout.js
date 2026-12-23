@@ -43,7 +43,7 @@ export function createLayout(seed = 7, baked = null) {
   let t = t0;
   const lap = name => { const now = performance.now(); timings[name] = Math.round(now - t); t = now; };
 
-  const roads = buildRoads(seed), routes = buildRoutes(roads), creek = buildCreek(), pads = buildPads(roads); lap('lanes');
+  const roads = buildRoads(seed), routes = buildRoutes(roads), creek = buildCreek(), pads = buildPads(roads, seed); lap('lanes');
   const terrain = baked?.terrain || buildTerrain(roads, creek, pads, seed), height = terrain.height; lap('terrain');
   const zones = buildZones(creek, seed, baked?.zones); lap('zones');
   const masks = baked?.masks || buildMasks(roads, creek, terrain, zones, pads.island, seed); lap('masks');
@@ -103,6 +103,7 @@ export function createLayout(seed = 7, baked = null) {
     else if (groundmap[k + 2] > 140) type = 'rock';
     else if (groundmap[k + 3] > 175) type = 'mud';
     else type = groundmap[k + 1] > groundmap[k] ? 'grass' : 'litter';
+    if (x > 22 && x < 190 && z > -14 && z < 300 && roadmap[k + 3] < 71) type = 'asphalt'; // the town is paved up to the walls
     const s = SURFACES[type];
     out.type = type; out.grip = s.grip; out.roughness = s.roughness; out.drag = s.drag; out.wet = groundmap[k + 3] / 255;
     return out;

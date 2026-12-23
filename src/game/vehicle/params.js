@@ -53,7 +53,7 @@ export const TUNE = {
   },
 
   tyre: {
-    mu: 1.00, muRear: 1.07,            // peak friction at grip 1, extra for the wide rear tyres
+    mu: 1.12, muRear: 1.08,            // peak friction at grip 1, extra for the wide rear tyres
     driveBite: 1.12,                   // driven tyres dig in a bit better along than across
     loadSensitivity: 0.09,
     rearSlipLat: 0.90,                 // rear tyres reach their peak earlier, which gives a stable base balance
@@ -84,12 +84,15 @@ export const TUNE = {
 
   steering: {
     lowSpeedAngle: 36 * DEG,
-    slipShare: 0.62,                   // how much of the front tyre peak a full input asks for
+    slipShare: 0.74,                   // how much of the front tyre peak a full input asks for
     minAngle: 3.6 * DEG,
-    keyRate: [7.5, 4.8], keyRateSpeed: 42, returnBoost: 1.9,
-    padRate: 13, follow: 19, smooth: 45, lead: 0.045,
+    keyRate: [10.5, 7.0], keyRateSpeed: 45, returnBoost: 2.2,
+    padRate: 13, follow: 24, smooth: 60, lead: 0.055,
     ackermann: 0.6,
   },
+
+  // Nitro: extra push in m/s2 and the speed in m/s where it has faded away.
+  boost: { accel: 12, topSpeed: 98 },
 
   aids: {
     // Countersteer: beyond the dead zone the front wheels follow the travel direction, the driver steers on top of that.
@@ -107,5 +110,5 @@ export const TUNE = {
   },
 
   // yawShare: a hit turns the car only by this share, spinLimit: and never faster than this, in rad/s.
-  collision: { restitution: 0.24, friction: 0.30, yawShare: 0.5, spinLimit: 7.5, groundFriction: 0.28 },
+  collision: { restitution: 0.20, friction: 0.14, yawShare: 0.42, spinLimit: 7.5, groundFriction: 0.28 },
 };

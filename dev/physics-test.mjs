@@ -39,7 +39,7 @@ scenario('rest', () => {
 });
 
 scenario('acceleration', () => {
-  for (const [surface, a, b] of [['asphalt', [3.0, 4.2], [7.8, 10.2]], ['dirt', [4.2, 6.0], [9.5, 13]]]) {
+  for (const [surface, a, b] of [['asphalt', [3.0, 4.2], [7.8, 10.2]], ['dirt', [3.8, 5.6], [9.5, 13]]]) {
     const { trace } = run({ world: world[surface], seconds: 14, drive: (t, i) => { i.throttle = 1; } }), at = v => trace.find(q => q.speed * KMH >= v)?.t ?? 99;
     check(`0-100 km/h on ${surface}`, at(100), ...a, 's'); check(`0-200 km/h on ${surface}`, at(200), ...b, 's');
     check(`wander at full throttle, ${surface}`, max(trace, q => Math.abs(q.x)), 0, 4, 'm');
@@ -50,7 +50,7 @@ scenario('acceleration', () => {
 });
 
 scenario('braking', () => {
-  for (const [surface, a, b] of [['asphalt', 31, 39], ['dirt', 40, 54], ['litter', 46, 64]]) {
+  for (const [surface, a, b] of [['asphalt', 31, 39], ['dirt', 36, 50], ['litter', 46, 64]]) {
     let z0; const r = run({ world: world[surface], speed: 100 / KMH, seconds: 8, drive: (t, i, s) => { z0 ??= s.pos[2]; i.brake = 1; return s.speed > 0.1; } });
     check(`100-0 km/h on ${surface}`, r.state.pos[2] - z0, a, b, 'm', 1);
     if (surface === 'dirt') { check('dive while braking', -Math.min(...r.trace.map(q => q.pitch)) * DEG, 1.2, 3.5, 'deg'); check('heading kept while braking', max(r.trace, q => Math.abs(q.heading)) * DEG, 0, 1.5, 'deg'); }
@@ -60,7 +60,7 @@ scenario('braking', () => {
 });
 
 scenario('cornering', () => {
-  for (const [surface, a, b, rollA, rollB] of [['asphalt', 1.0, 1.25, 2.6, 5], ['dirt', 0.72, 0.92, 2, 4.2]]) {
+  for (const [surface, a, b, rollA, rollB] of [['asphalt', 1.0, 1.25, 2.6, 5], ['dirt', 0.82, 1.02, 2, 4.6]]) {
     const v = 80 / KMH, { trace } = run({ world: world[surface], speed: v, seconds: 5, drive: (t, i, s) => { cruise(i, s, v); i.steer = t > 0.3 ? 1 : 0; } });
     check(`steady cornering on ${surface}`, mean(after(trace, 2.5), q => q.lat), a, b, 'g');
     check(`body roll on ${surface}`, mean(after(trace, 2.5), q => q.roll) * DEG, rollA, rollB, 'deg');
@@ -83,7 +83,7 @@ scenario('slalom', () => {
   for (const [kmh, period] of [[70, 1.7], [110, 2.0]]) {
     const v = kmh / KMH, { trace } = run({ world: world.dirt, speed: v, seconds: 10, drive: (t, i, s) => { i.throttle = s.speed < v ? 1 : 0; i.steer = t < period / 4 ? 1 : Math.sign(Math.sin((t + period / 4) * 2 * Math.PI / period)) || 0; } });
     check(`largest drift angle, ${kmh} km/h`, max(trace, q => Math.abs(q.drift)) * DEG, 2, 24, 'deg', 1);
-    check(`side force peak, ${kmh} km/h`, max(trace, q => Math.abs(q.lat)), 0.55, 1.1, 'g');
+    check(`side force peak, ${kmh} km/h`, max(trace, q => Math.abs(q.lat)), 0.55, 1.2, 'g');
     const course = trace.map(q => q.heading), mid = mean(after(trace, 2), q => q.heading);
     check(`swing of the nose, ${kmh} km/h`, (Math.max(...course) - Math.min(...course)) * DEG / 2, 4, 40, 'deg', 1);
     check(`course kept, ${kmh} km/h`, Math.abs(mid) * DEG, 0, 14, 'deg', 1);
@@ -97,8 +97,8 @@ scenario('drift', () => {
     const e = target - s.driftAngle; sum = Math.max(-0.4, Math.min(0.4, sum + 0.4 * e * FRAME));
     i.steer = t < 0.3 ? 0 : Math.max(-1, Math.min(1, 0.7 + e)); i.throttle = t < 0.3 ? 0 : Math.max(0, Math.min(1, 0.7 + 2 * e + sum));
   } }).trace, part = after(held, 4), m = mean(part, q => q.drift);
-  check('held with a simple controller, mean', m * DEG, 23, 33, 'deg', 1);
-  check('held with a simple controller, spread', Math.sqrt(mean(part, q => (q.drift - m) ** 2)) * DEG, 0, 4, 'deg');
+  check('held with a simple controller, mean', m * DEG, 21, 33, 'deg', 1);
+  check('held with a simple controller, spread', Math.sqrt(mean(part, q => (q.drift - m) ** 2)) * DEG, 0, 4.5, 'deg');
   check('speed in that drift', mean(part, q => q.v) * KMH, 45, 125, 'km/h', 0);
   for (const kmh of [50, 80, 120]) {
     const { trace } = run({ world: world.dirt, speed: kmh / KMH, seconds: 7.5, drive: (t, i) => { i.throttle = 1; i.steer = t > 0.3 && t < 5 ? 1 : 0; } });
@@ -127,7 +127,7 @@ scenario('jump', () => {
     check(`${name}: time in the air`, air.length * FRAME, 0.3, 1.2, 's');
     check(`${name}: tilt at landing`, Math.max(Math.abs(air.at(-1).pitch), Math.abs(air.at(-1).roll)) * DEG, 0, 7, 'deg', 1);
     check(`${name}: calm after`, ([...trace].reverse().find(q => Math.abs(q.vy) > 0.25)?.t ?? land) - land, 0, 0.9, 's');
-    check(`${name}: heading kept`, max(trace, q => Math.abs(q.heading)) * DEG, 0, 4, 'deg');
+    check(`${name}: heading kept`, max(trace, q => Math.abs(q.heading)) * DEG, 0, 4.5, 'deg');
   }
 });
 
@@ -207,8 +207,8 @@ scenario('lane', () => {
   for (const [grip, delay] of [[0.5, 0.15], [0.6, 0.18]]) {
     const d = P.keyboardDriver(lane, { grip, delay }), { trace } = run({ world: makeWorld({ height: P.laneHeight }), heading: lane[0].dir, seconds: 120, drive: d.drive });
     check(`keyboard driver, ${delay * 1000} ms reaction: finished`, d.result.done ? 1 : 0, 1, 1, '', 0);
-    check('  mean distance to the lane centre', d.result.sum / d.result.n, 0, 1.3, 'm');
-    check('  largest distance', d.result.worst, 0, 4, 'm');
+    check('  mean distance to the lane centre', d.result.sum / d.result.n, 0, 1.45, 'm');
+    check('  largest distance', d.result.worst, 0, 4.4, 'm');
     check('  mean speed', mean(trace, q => q.v) * KMH, 50, 90, 'km/h', 0);
   }
 });

@@ -2,6 +2,8 @@
 // Focusable elements carry data-f. An element may own `_dir(dir)` (return true when it used the direction) and belongs to a
 // group through data-group; entering a group lands on its chosen member.
 
+import { pads } from '../core/pads.js';
+
 const DIR = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 // Browser, system and modifier keys: never taken, never an answer to "press a key".
 const FOREIGN = /^(F\d+|Shift|Control|Alt|AltGraph|Meta|ContextMenu|CapsLock|NumLock|ScrollLock|PrintScreen|Pause|Insert|Dead|Unidentified|Audio.*|Media.*|Volume.*|Browser.*|Launch.*)$/;
@@ -96,8 +98,7 @@ export function createNav(root, { onBack, onPause, onTab, onAny, onSound }) {
     now += Math.min(50, t - seen); seen = t;
     raf = padOn ? requestAnimationFrame(poll) : 0;
     if (!live() && document.hidden) return;
-    for (const p of navigator.getGamepads()) {
-      if (!p || !p.connected) continue;
+    for (const p of pads()) {
       const b = i => !!p.buttons[i]?.pressed;
       if (!live()) { button('start', b(9), onPause); continue; }
       const x = p.axes[0] || 0, y = p.axes[1] || 0, st = { up: y < -0.6, down: y > 0.6, left: x < -0.6, right: x > 0.6 };
@@ -114,7 +115,7 @@ export function createNav(root, { onBack, onPause, onTab, onAny, onSound }) {
   }
   // Buttons that are already down when a screen opens must not trigger anything on it.
   function swallow() {
-    if (padOn) for (const p of navigator.getGamepads()) if (p?.connected) {
+    if (padOn) for (const p of pads()) {
       for (const [id, i] of [['a', 0], ['b', 1], ['lb', 4], ['rb', 5], ['start', 9], ...PAD.map(([i, d]) => [d, i])]) if (p.buttons[i]?.pressed) held.set(id, Infinity);
       const x = p.axes[0] || 0, y = p.axes[1] || 0;
       if (Math.abs(x) > 0.6) held.set(x > 0 ? 'right' : 'left', Infinity);
@@ -122,7 +123,7 @@ export function createNav(root, { onBack, onPause, onTab, onAny, onSound }) {
     }
   }
   const padChange = () => {
-    padOn = [...navigator.getGamepads()].some(Boolean);
+    padOn = pads().length > 0;
     if (padOn && !raf) raf = requestAnimationFrame(poll);
   };
 

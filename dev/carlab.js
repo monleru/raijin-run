@@ -70,7 +70,7 @@ const V = { front34: [[2.9, 1.35, 4.7], [0.0, 0.52, 0.35], 44], side: [[5.6, 1.1
 window.__shot = async name => { const [p, t, f] = V[name]; cam.position.set(...p); cam.up.set(0, name === 'top' ? 0 : 1, name === 'top' ? 1 : 0); cam.lookAt(...t); cam.fov = f; cam.updateProjectionMatrix(); renderer.render(scene, cam); renderer.render(scene, cam); };
 try {
   const LOAD = { a: () => import('../src/assets/car/a/build.js'), b: () => import('../src/assets/car/b/build.js'), c: () => import('../src/assets/car/c/build.js'), fit: () => import('../src/assets/car/fittings/build.js'), final: () => import('../src/assets/car/build.js') };
-  const t0 = performance.now(), mod = await LOAD[q.get('v') || 'final'](); const car = await mod.buildCar(); const ms = performance.now() - t0;
+  const t0 = performance.now(), mod = await LOAD[q.get('v') || 'final'](); const car = await mod.buildCar(q.get('body') || undefined, q.get('kit')); const ms = performance.now() - t0;
   const g = partsToGroup(car); scene.add(g);
   console.log(`car built in ${ms.toFixed(0)} ms, ${Math.round(g.userData.tris)} tris, ${(car.parts || []).length} parts`);
   await window.__shot('front34'); window.car = car; window.__ready = true;

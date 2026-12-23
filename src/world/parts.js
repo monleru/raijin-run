@@ -6,4 +6,4 @@ export { createFx } from './fx.js';
 export { createAudio } from '../audio/index.js';
 export { createTerrain, prepareTerrain } from './terrain.js';
 export { buildRocks, buildProps } from '../assets/props/index.js';
-export { buildCarSet } from '../assets/car/build.js';
+export { buildCarSet, buildSkin } from '../assets/car/build.js';

@@ -1,5 +1,6 @@
 // Low mist: banks that lie in hollows and over water. Marched through the air above the ground at half size, so they have depth, no sprites.
 import { airMesh, dotGeometry, v } from './common.js';
+import { TOWN, EDGE } from '../layout/town.js';
 
 const REACH = 46, TOP = 1.5; // metres: how far from the camera, how high above the ground
 
@@ -11,7 +12,7 @@ void main(){ // one triangle over the whole picture. vRay is one metre long alon
 }`;
 const FRAGMENT = /* glsl */`
 uniform sampler2D tMap; uniform vec4 uMapRect; uniform float uPower;
-const float REACH=${REACH.toFixed(1)}, TOP=${TOP.toFixed(1)}; const int N=16;
+const float REACH=${REACH.toFixed(1)}, TOP=${TOP.toFixed(1)}, EDGE=${EDGE.toFixed(1)}; const vec4 TOWN=vec4(${TOWN.map(n => n.toFixed(1))}); const int N=16;
 void main(){
   float far=min(texelFetch(uSoftZ,ivec2(gl_FragCoord.xy),0).r,REACH), len=length(vRay), near=0.;
   // Rays that end on the ground only meet mist on their last metres, so the steps are spent there.
@@ -21,7 +22,8 @@ void main(){
     float t=near+dt*(float(i)+j); vec3 p=uCam+vRay*t; float h=p.y-groundHeight(p.xz); if(h>TOP||h<-.4) continue;
     vec4 m=textureLod(tMap,(p.xz-uMapRect.xy)/uMapRect.zw,1.); // g = water, a = hollow
     // Large slow shapes decide where a bank lies, whole stretches stay clear. Small ones pull its top and rim apart.
-    float big=vnoise(p.xz*.052+uTime*.006)*.60+vnoise(p.xz*.15-uTime*.011)*.40, bank=smoothstep(.42,.70,big+m.a*.14+m.g*.12)*min(1.,.40+.60*m.a+m.g); if(bank<.01) continue;
+    float big=vnoise(p.xz*.052+uTime*.006)*.60+vnoise(p.xz*.15-uTime*.011)*.40, bank=smoothstep(.42,.70,big+m.a*.14+m.g*.12)*min(1.,.40+.60*m.a+m.g);
+    vec2 e=max(max(TOWN.xy-p.xz,p.xz-TOWN.zw),0.); bank*=mix(.2,1.,smoothstep(0.,EDGE,max(e.x,e.y))); if(bank<.01) continue; // streets stay nearly clear
     float wisp=vnoise3(vec3(p.x*.45+uTime*.05,h*1.5-uTime*.05,p.z*.45+uTime*.03))*.65+vnoise3(vec3(p.x*1.3-uTime*.07,h*3.,p.z*1.3))*.35, top=mix(.22,.85,bank);
     float dens=bank*smoothstep(.28,.72,wisp+.18*(1.-h/TOP))*exp(-sq(max(h,0.)/top))*smoothstep(REACH,REACH*.55,t)*smoothstep(1.,5.,t), a=1.-exp(-dens*uPower*.42*dt*len); if(a<.0005) continue;
     Air air=airAt(p); float phase=phaseHG(dot(vRay/len,uSunDir),.62)*.8+.016;

@@ -21,11 +21,17 @@ function ruler(red) {
   return `<svg viewBox="0 0 ${REV_W} ${REV_H}" aria-hidden="true" focusable="false"><path d="${normal}"/><path class="hot" d="${hot}"/></svg>`;
 }
 
+const far = (m, units) => (units === 'mph' ? `${Math.round(m * 1.0936 / 10) * 10} yd` : `${m} m`);
+
 export function createHud({ emit, settings, onPause }) {
   // Speed, gear, revs
   const num = document.createTextNode('0'), unit = document.createTextNode('km/h'), gear = document.createTextNode('N');
   const lit = h('div.lit'), dim = h('div.dim'), edge = h('div.edge', {}, lit), gearEl = h('span.gear', {}, gear);
-  const speed = h('div.speed', { 'aria-hidden': 'true' }, h('p', {}, gearEl, h('span.kmh', {}, num), h('span.unit', {}, unit)), h('div.revs', {}, dim, edge));
+  // Nitro tank: slanted cells, lit from the left
+  const fuel = h('i.fuel'), nitro = h('div.nitro', {}, h('p', {}, h('span', {}, 'Nitro'), h('span.for-keys', {}, 'Shift'), h('span.for-pad', {}, 'B')), h('div.tank', {}, fuel));
+  // What is left of the car. Shown once it is hurt.
+  const rest = h('i.fuel'), body = h('div.nitro.body', { hidden: true }, h('p', {}, h('span', {}, 'Car'), h('span', {}, '')), h('div.tank', {}, rest)); let bodyLook = -1;
+  const speed = h('div.speed', { 'aria-hidden': 'true' }, h('p', {}, gearEl, h('span.kmh', {}, num), h('span.unit', {}, unit)), h('div.revs', {}, dim, edge), nitro, body);
 
   // Timed run
   const clock = document.createTextNode(time(0)), diff = document.createTextNode(''), run = h('i.run'), notches = h('span.notches');
@@ -37,13 +43,19 @@ export function createHud({ emit, settings, onPause }) {
   const totalEl = h('p.total', {}, total), chainEl = h('p.chain', {}, h('span', {}, chain), h('b', {}, mult)), hold = h('div.hold', {}, left);
   const drift = h('div.drift', { 'aria-hidden': 'true' }, totalEl, chainEl, hold);
 
+  // Pace notes: shape of the next bend with its distance, and in free drive the lantern that the arrows lead to
+  const SHAPES = ['arrow0', 'bend1', 'bend2', 'bend3', 'turn'], signs = SHAPES.map(k => icon(ICONS[k])), dist = document.createTextNode(''), goalName = document.createTextNode(''), goalLeft = document.createTextNode('');
+  const goalEl = h('p.goal-line', {}, icon(ICONS.lantern), h('span', {}, goalName), h('b', {}, goalLeft)), guide = h('div.guide', { 'aria-hidden': 'true' }, h('p.bend', {}, h('span.sign', {}, signs), h('span.dist', {}, dist)), goalEl);
+
   const count = h('p.count', { 'aria-live': 'assertive' }), wrong = h('p.wrong', {}, icon(ICONS.turn), h('span', {}, 'Wrong way'));
+  // The way back after leaving the lane. It must never take the keyboard: Space is the handbrake.
+  const back = h('button.rescue', { type: 'button', tabindex: -1, hidden: true, onclick: () => { back.blur(); back.hidden = true; emit('reset'); } }, icon(ICONS.reset), h('span', {}, 'Back to the road'), h('kbd.for-keys', {}, 'R')); back.addEventListener('mousedown', e => e.preventDefault());
   const mini = createMinimap(184), pad = createTouch(emit, onPause);
-  const el = h('div.hud', {}, h('i.shade'), mini.el, speed, race, drift, count, wrong, pad.el);
+  const el = h('div.hud', {}, h('i.shade'), mini.el, speed, race, drift, guide, count, wrong, pad.el, back);
 
   // Last written values
   let kind = null, map = null, red = 0, kmh = -1, gearNow = '', hot = null, cs = -1, dcs = NaN, mode = '', chainNow = -1, multNow = -1, scoreNow = -1;
-  let revs = -1, prog = -1, holdNow = -1, wrongNow = false, countNow = null, slow = null, tShown = 0, lastT = 0, turn = false, units = '', compact = null, active = null, carX = 0, carZ = 0;
+  let revs = -1, prog = -1, holdNow = -1, wrongNow = false, lostNow = false, countNow = null, slow = null, tShown = 0, lastT = 0, turn = false, units = '', compact = null, active = null, carX = 0, carZ = 0, fuelNow = -1, fuelLook = '', signNow = '', distNow = -2, goalNow = null, leftNow = -1;
 
   function setRed(r) { red = r; dim.innerHTML = lit.innerHTML = ruler(r); }
   setRed(0.88);
@@ -71,8 +83,8 @@ export function createHud({ emit, settings, onPause }) {
       mini.setRoute(k === 'free' ? null : r?.id);
       notches.replaceChildren(...(r ? r.marks.filter(m => m.s > 5 && m.s < r.length - 5).map(m => h('i', { style: `left:${(m.s / r.length * 100).toFixed(2)}%` })) : []));
       // Start from known values, so nothing of the last run flashes up.
-      cs = dcs = chainNow = multNow = scoreNow = prog = -1; mode = ''; countNow = null; slow = null; active = null;
-      deltaEl.classList.remove('is-on'); drift.classList.remove('is-chain'); wrong.classList.remove('is-on'); wrongNow = false; count.textContent = '';
+      cs = dcs = chainNow = multNow = scoreNow = prog = -1; fuelNow = leftNow = -1; distNow = -2; fuelLook = signNow = '-'; goalNow = undefined; mode = ''; countNow = null; slow = null; active = null;
+      deltaEl.classList.remove('is-on'); drift.classList.remove('is-chain'); wrong.classList.remove('is-on'); wrongNow = false; back.hidden = true; lostNow = false; count.textContent = '';
       total.data = '0'; clock.data = time(0); run.style.transform = 'scaleX(0)';
     },
 
@@ -100,6 +112,20 @@ export function createHud({ emit, settings, onPause }) {
 
       carX = s.x; carZ = s.z;
       if (first) mini.update(s.x, s.z, s.heading, clamp(Math.abs(s.speed) / 60, 0, 1), s.checkpoint || 0);
+
+      const b = Math.round(clamp(s.health ?? 1, 0, 1) * 100); if (b !== bodyLook) { bodyLook = b; body.hidden = b >= 100; rest.style.transform = `scaleX(${b / 100})`; body.firstElementChild.lastElementChild.textContent = b + ' %'; body.className = 'nitro body ' + (b < 30 ? 'is-bad' : b < 65 ? 'is-worn' : ''); }
+      const f = Math.round(clamp(s.nitro || 0, 0, 1) * 200) / 200, look = s.burning ? 'is-burning' : f >= 1 ? 'is-full' : f < 0.1 ? 'is-low' : '';
+      if (f !== fuelNow) { fuelNow = f; fuel.style.transform = `scaleX(${f})`; }
+      if (look !== fuelLook) { fuelLook = look; nitro.className = 'nitro ' + look; }
+
+      if (second) {
+        const b = s.bend, a = b ? Math.abs(b.angle) : 0, shape = s.against && kind === 'free' ? 4 : !b ? 0 : a < 0.9 ? 1 : a < 2 ? 2 : 3, show = shape > 0 || !!s.goal;
+        const sign = !show ? '' : shape + (b && shape < 4 && b.angle < 0 ? 'r' : 'l') + (b && b.tight > 1 / 34 ? ' is-hard' : '');
+        if (sign !== signNow) { signNow = sign; guide.classList.toggle('is-on', !!sign); guide.classList.toggle('is-left', shape > 0 && shape < 4 && sign[1] === 'l'); guide.classList.toggle('is-hard', sign.endsWith('hard')); signs.forEach((e, i) => { e.style.display = i === shape ? '' : 'none'; }); }
+        const m = shape > 0 && shape < 4 ? Math.round(b.dist / 10) * 10 : -1; if (m !== distNow) { distNow = m; dist.data = m > 0 ? far(m, u) : ''; }
+        const name = s.goal?.name || ''; if (name !== goalNow) { goalNow = name; goalName.data = t(name); goalEl.classList.toggle('is-on', !!name); }
+        const l = name ? Math.round((s.left || 0) / 10) * 10 : -1; if (l !== leftNow) { leftNow = l; goalLeft.data = l >= 0 ? far(l, u) : ''; }
+      }
 
       if (kind === 'time' && second) {
         const c = Math.max(0, Math.floor((s.time || 0) * 100));
@@ -136,6 +162,7 @@ export function createHud({ emit, settings, onPause }) {
         }
       }
 
+      if (!!s.lost !== lostNow) { lostNow = !!s.lost; back.hidden = !lostNow; }
       const w = !!s.wrongWay;
       if (w !== wrongNow) { wrongNow = w; wrong.classList.toggle('is-on', w); }
 

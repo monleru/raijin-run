@@ -19,22 +19,28 @@ const GLYPHS = {
   E: { w: 66, d: 'M0 0H66V21H25V39.5H60V60.5H25V79H66V100H0Z' },
   B: { w: 82, d: 'M0 0H48A27 27 0 0 1 66 47A28 28 0 0 1 54 100H0Z' + leafPath(41, 27, 30, 6.5, TILT) + leafPath(44, 73, 34, 7.5, TILT) },
   I: { w: 25, d: 'M0 0H25V100H0Z' },
+  N: { w: 94, d: 'M0 100V0H28L69 60V0H94V100H67L25 39V100Z' },
+  A: { w: 104, d: 'M36 0H68L104 100H76L70 81H34L28 100H0Z' + leafPath(52, 45, 38, 7.5, TILT) },
+  J: { w: 64, d: 'M39 0H64V67A32 34 0 0 1 0 67V60H25V67A7 10 0 0 0 39 67Z' },
+  U: { w: 88, d: 'M0 0H25V57A19 20 0 0 0 63 57V0H88V57A44 44 0 0 1 0 57Z' },
+  T: { w: 80, d: 'M0 0H80V22H52.5V100H27.5V22H0Z' },
 };
-const KERN = { KO: 2, OM: 13, MO: 13, OR: 13, RE: 9, EB: 14, BI: 13 };
+const KERN = { RA: 2, AI: 7, IJ: 9, JI: 13, IN: 13, RU: 9, UN: 13, KO: 2, OM: 13, MO: 13, OR: 13, RE: 9, EB: 14, BI: 13, NI: 13, IT: 8, TR: 8, RO: 4 };
 
 const svg = (w, h, body, cls = '', label = '') =>
   `<svg class="${cls}" viewBox="0 0 ${w} ${h}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} focusable="false">${body}</svg>`;
 
-/** Wordmark KOMOREBI. */
-export function wordmark(cls = 'wordmark') {
+/** Wordmark RAIJIN with the slanted RUN plate. */
+export const wordmark = () => lettering('RAIJIN', 'wordmark', 'Raijin') + `<span class="plate">${lettering('RUN', 'nitromark', 'Run')}</span>`;
+
+function lettering(word, cls, label) {
   let x = 0, body = '';
-  const word = 'KOMOREBI';
   for (let i = 0; i < word.length; i++) {
     const g = GLYPHS[word[i]];
     body += `<path fill-rule="evenodd" transform="translate(${x} 0)" d="${g.d}"/>`;
     x += g.w + (KERN[word[i] + word[i + 1]] ?? 0);
   }
-  return `<svg class="${cls}" viewBox="0 -3 ${x} 106" role="img" aria-label="Komorebi" focusable="false">${body}</svg>`;
+  return `<svg class="${cls}" viewBox="0 -3 ${x} 106" role="img" aria-label="${label}" focusable="false">${body}</svg>`;
 }
 
 /** The O of the wordmark on its own, used as app mark. */
@@ -68,5 +74,11 @@ export const ICONS = {
   turn: line('M5 21V9.5A5.5 5.5 0 0 1 16 9.5V19M11 14.5 16 19.5 21 14.5'),
   handbrake: line('M10 16.5V7.5H12.8A2.6 2.6 0 0 1 12.8 12.7H10M4.6 5.5A9.6 9.6 0 0 0 4.6 18.5M19.4 5.5A9.6 9.6 0 0 1 19.4 18.5', '<circle cx="12" cy="12" r="7"/>'),
   rotate: line('M3.5 6.5H12V22H3.5ZM6.5 19.5H9M11 2.5H13.5A6 6 0 0 1 19.5 8.5V13M16.5 10.5 19.5 13.5 22.5 10.5'),
+  nitro: line('M13.5 2.5 5.5 13.5H11L9.5 21.5 18.5 9.5H12.5Z'),
+  arrow0: line('M12 21V4M6 10 12 4 18 10'),
+  bend1: line('M8 21V14Q8 10 11 7.5L17 3M10.5 3H17V9.5'),
+  bend2: line('M6 21V11Q6 8 9 8H19M14 3 19 8 14 13'),
+  bend3: line('M5 21V9A5.5 5.5 0 0 1 16 9V18M11 13.5 16 18.5 21 13.5'),
+  share: line('M4 4 20 20M20 4 4 20'),
   reset: line('M5 12A7 7 0 1 0 8 6.3M8 2.5V6.7H12.2'),
 };

@@ -1,0 +1,19 @@
+{ "fps": 60, "tail": 30,
+  "shots": [
+    {"id": "hero", "log": "hero", "from": 0, "frames": 100},
+    {"id": "nitro", "log": "nitro", "from": 0, "frames": 100},
+    {"id": "title", "log": "title", "from": 0, "frames": 100},
+    {"id": "driftIn", "log": "driftIn", "from": 20, "frames": 50, "punch": 0.05},
+    {"id": "driftWheel", "log": "driftWheel", "from": 0, "frames": 50, "punch": 0.05},
+    {"id": "driftOver", "log": "driftOver", "from": 10, "frames": 50, "punch": 0.05},
+    {"id": "wheel", "log": "wheel", "from": 14, "frames": 50, "punch": 0.05},
+    {"id": "play", "log": "play", "from": 0, "frames": 100},
+    {"id": "playNitro", "log": "playNitro", "from": 45, "frames": 50},
+    {"id": "playDrift", "log": "playDrift", "from": 20, "frames": 50},
+    {"id": "crashB", "log": "crashB", "from": 0, "frames": 100},
+    {"id": "maple", "log": "maple", "from": 0, "frames": 50, "day": true, "punch": 0.05},
+    {"id": "gates", "log": "gates", "from": 2, "frames": 50, "day": true, "punch": 0.05},
+    {"id": "jump", "log": "jump", "from": 0, "frames": 100, "day": true},
+    {"id": "garage", "from": 0, "frames": 100},
+    {"id": "end", "from": 0, "frames": 100}
+  ] }

@@ -14,7 +14,7 @@
  *   audio.music.stop()
  *   audio.state                     'off' | 'running' | 'suspended' | 'unavailable', audio.kind 'worklet' | 'script'
  *
- * s: { rpm, throttle 0..1, gear (-1 R, 0 N, 1..), speed m/s, impact m/s (velocity change of this frame), impactKind 'solid' | 'ground',
+ * s: { boost 0..1 (nitro), rpm, throttle 0..1, gear (-1 R, 0 N, 1..), speed m/s, impact m/s (velocity change of this frame), impactKind 'solid' | 'ground',
  *      wheels: [{ slipping 0..1, slideSpeed m/s, surface, load, contact }] in the order FL FR RL RR,
  *      cameraMode 'chase' | 'cockpit' | 'cinematic', forest 0..1, rain 0..1, wind 0..1, paused,
  *      condition 'overcast' | 'golden' | 'mist' | 'rain' | 'moon' (which animals are awake), water 0..1 (closeness of the creek), waterPan -1..1 }
@@ -25,7 +25,7 @@ import { buildGraph, prepareImpulses } from './graph.js';
 
 // 35 ms of buffer: too short to notice, long enough to survive a busy frame.
 const RATE = 48000, curve = v => Math.pow(Math.min(1, Math.max(0, +v || 0)), 1.2);
-const NUMBERS = ['rpm', 'throttle', 'gear', 'speed', 'forest', 'rain', 'wind', 'water', 'waterPan'];
+const NUMBERS = ['rpm', 'throttle', 'gear', 'speed', 'forest', 'rain', 'wind', 'water', 'waterPan', 'boost'];
 
 export function createAudio() {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;

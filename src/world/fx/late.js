@@ -12,7 +12,7 @@ export class LateLayer {
   constructor(engine) {
     this.engine = engine; this.last = null; // camera position of the frame before
     this.out = rt(1, 1); this.half = rt(1, 1); this.half2 = rt(1, 1); this.far = rt(1, 1, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.uniforms = { uSceneZ: v(null), uSoftZ: v(this.far.texture), uLate: v(new THREE.Vector3(1, 1, 0.01)), uLateJit: engine.post.taa.u.uJit, uLateZ: v(new THREE.Vector2(-1, -0.16)), uPixel: v(0.001), uCamVel: v(new THREE.Vector3()) };
+    this.uniforms = { uSceneZ: v(null), uSoftZ: v(this.far.texture), uLate: v(new THREE.Vector3(1, 1, 0.01)), uLateJit: engine.post.taa.u.uJit, uLateZ: v(new THREE.Vector2(-1, -0.16)), uPixel: v(0.001), uCamVel: v(new THREE.Vector3()), uAround: engine.probe.uEnv, uAroundLight: v(0) }; // the live picture around the car lights smoke at night
     this.fineScene = new THREE.Scene(); this.softScene = new THREE.Scene(); this.fineScene.matrixWorldAutoUpdate = this.softScene.matrixWorldAutoUpdate = false;
     this.copy = new Pass('fx:latecopy', 'uniform sampler2D tS; void main(){ o=textureLod(tS,uv,0.); }', { tS: v(null) });
     // Depth in metres for the soft sprites, half size. Things narrower than the segment are left out: a flying stone is smeared away by the

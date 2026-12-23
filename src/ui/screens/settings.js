@@ -11,10 +11,13 @@ export const KEYS = [
   ['Throttle', 'W, up arrow', 'RT', 'Right pedal'],
   ['Brake, reverse', 'S, down arrow', 'LT', 'Left pedal'],
   ['Handbrake', 'Space', 'A', 'Lever'],
+  ['Nitro', 'Shift or N', 'B or X', 'Flame button'],
   ['Shift by hand', 'E up, Q down', 'RB up, LB down', 'Automatic'],
   ['Camera', 'C', 'Y', 'Camera button'],
   ['Look around', 'Drag the mouse, V looks back', 'Right stick', 'Swipe across the upper picture'],
   ['Back to the lane', 'R', 'D-pad up', 'Pause menu'],
+  ['Arrows on or off', 'G', '–', 'Settings'],
+  ['Other lantern', 'T', '–', 'Pause menu'],
   ['Lights', 'L', 'D-pad down', 'Automatic'],
   ['Photo mode', 'F', 'View', 'Pause menu'],
   ['Hide the display', 'H', '–', '–'],
@@ -42,7 +45,9 @@ export function settings(ctx, { from, tab = 0 } = {}) {
     ]],
     ['Sound', () => [slide('volumeEngine', 'Engine'), slide('volumeForest', 'Forest and ground'), slide('volumeMusic', 'Music')]],
     ['Driving', () => [
-      pick('steerHelp', 'Steering help', [['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']], 'Catches the tail and makes drifts easier to hold'),
+      pick('arrows', 'Arrows', [['on', 'On'], ['off', 'Off']], 'Show the way on the lane and announce the next bend'),
+      pick('steerHelp', 'Steering help', [['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']], 'Catches the tail and follows the lane while you let go of the steering'),
+      pick('damage', 'Damage', [['full', 'Full'], ['look', 'Dents only'], ['off', 'Off']], 'What a crash does to the car'),
       pick('gears', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']]),
       pick('units', 'Speed in', [['kmh', 'km/h'], ['mph', 'mph']]),
     ]],
@@ -69,6 +74,6 @@ export function settings(ctx, { from, tab = 0 } = {}) {
   return {
     el, first: body.querySelector('[data-f]') || heads[cur],
     tab: d => { open((cur + d + tabs.length) % tabs.length); (body.querySelector('[data-f]') || heads[cur]).focus({ preventScroll: true }); return true; },
-    back: () => (from === 'pause' ? ctx.go('pause') : ctx.go('menu', { focus: 4 })),
+    back: () => (from === 'pause' ? ctx.go('pause') : ctx.go('menu', { focus: 5 })),
   };
 }

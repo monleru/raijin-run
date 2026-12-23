@@ -78,6 +78,8 @@ export function worldDsp(lib, inst, wild) {
       this.lastHit = 0; const v = this.hits.next(), r = this.rand, m = v.begin(0, a * 0.72), k = r.range(0.92, 1.1); v.pulse = Math.round(this.fs * (solid ? 0.0022 : 0.005));
       const parts = solid ? [[58, 0.34, 0.60], [104, 0.24, 0.42], [187, 0.17, 0.28], [342, 0.13, 0.20], [611, 0.10, 0.15], [985, 0.08, 0.11], [1610, 0.055, 0.08], [2740, 0.035, 0.05]] : [[54, 0.26, 0.55], [92, 0.18, 0.36], [160, 0.12, 0.20], [420, 0.07, 0.08]];
       for (const [f, t, g] of parts) m.add(f * k * (1 + 0.03 * r.bi()), t * (0.7 + 0.5 * a), g, 0.4 * r.bi()); v.noise(solid ? 0.55 : 0.40, 0.035 + 0.05 * a, solid ? 2600 : 1100); this.debris = Math.max(this.debris, a);
+      // Sheet metal folds, then loose bits ring after it.
+      if (solid && a > 0.22) { const w = this.hits.next(), q = w.begin(0.012, a * 0.5); w.pulse = Math.round(this.fs * 0.0016); for (const [f, t, g] of [[236, 0.10, 0.30], [431, 0.12, 0.26], [743, 0.10, 0.24], [1290, 0.09, 0.18], [2110, 0.12, 0.13], [3630, 0.16, 0.09], [5200, 0.14, 0.05]]) q.add(f * r.range(0.88, 1.14), t * (0.6 + 0.8 * a), g, 0.5 * r.bi()); w.noise(0.5, 0.05 + 0.09 * a, 4200); }
     }
     // A wheel drives into the ford: a dull push, a sheet of spray, then falling drops.
     splash(a, pan) {

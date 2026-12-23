@@ -188,7 +188,7 @@ function caliper(d) {
   return { body: [body, covers], steel, pads, tc, xo, rm };
 }
 function caliperText(c, side) {
-  const h = 0.0115, text = 'HAYATE', W = textWidth(text, 0.4) * h, r0 = c.rm + 0.0115, dir = side > 0 ? -1 : 1;
+  const h = 0.0115, text = 'RAIJIN', W = textWidth(text, 0.4) * h, r0 = c.rm + 0.0115, dir = side > 0 ? -1 : 1;
   return lettering(text, (u, v, k) => polar(c.xo - 0.0004 + 0.0013 * k, r0 + v * h, c.tc + dir * (u * h - W / 2) / r0), { weight: 0.21, slant: 0.2, track: 0.4 });
 }
 

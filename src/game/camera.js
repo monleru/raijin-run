@@ -28,31 +28,31 @@ export function createCameras(world) {
         s.yaw += wrap(want - s.yaw) * (1 - Math.exp(-(3.2 + Math.min(4.5, speed * 0.14)) * dt));
         s.orbit += look.x; look.x = 0; s.pitch = THREE.MathUtils.clamp(s.pitch + look.y, -0.18, 0.85); look.y = 0;
         if (look.idle > 1.6 && speed > 3) { s.orbit = damp(wrap(s.orbit), 0, 2.4, dt); s.pitch = damp(s.pitch, 0, 2.4, dt); }
-        const gx = st.accelG ? st.accelG[1] : 0; s.dist = damp(s.dist, (r.dist + THREE.MathUtils.clamp(gx, -1, 1) * 0.42 + Math.min(0.55, speed * 0.008)) * this.distanceScale, 4, dt);
+        const gx = st.accelG ? st.accelG[1] : 0; s.dist = damp(s.dist, (r.dist + THREE.MathUtils.clamp(gx, -1, 1) * 0.42 + Math.min(0.55, speed * 0.008) + (st.boost || 0) * 0.75) * this.distanceScale, 4, dt);
         const yaw = s.yaw + s.orbit + (lookBack ? Math.PI : 0), cp = Math.cos(s.pitch), h = r.height * (0.55 + 0.45 * this.distanceScale) - r.look; root.getWorldPosition(tgt); tgt.y += r.look;
         s.lift = s.init ? damp(s.lift, tgt.y, 9, dt) : tgt.y; tgt.y = THREE.MathUtils.lerp(tgt.y, s.lift, 0.7); // swallows the bumps of the car
         v.set(tgt.x - Math.sin(yaw) * s.dist * cp, tgt.y + h * cp + Math.sin(s.pitch) * s.dist, tgt.z - Math.cos(yaw) * s.dist * cp);
         const hit = world.collideCamera?.(tgt, v) ?? 1; s.free = s.init ? damp(s.free, hit, hit < s.free ? 9 : 2.5, dt) : hit; if (s.free < 0.999) v.lerp(tgt, 1 - s.free); // gliding, so passing trunks never make the view jump
         const g = Math.max(floor(v.x, v.z), floor((v.x + tgt.x) / 2, (v.z + tgt.z) / 2) - 0.2) + 0.42; s.ground = s.init ? Math.max(g, damp(s.ground, g, 6, dt)) : g; if (v.y < s.ground) v.y = s.ground;
-        cam.position.copy(v); s.fov = damp(s.fov, r.fov + Math.min(15, Math.pow(speed / 60, 1.25) * 17), 3, dt); s.near = 0.1;
+        cam.position.copy(v); s.fov = damp(s.fov, r.fov + Math.min(15, Math.pow(speed / 60, 1.25) * 17) + (st.boost || 0) * 13, st.boost > 0.3 ? 6 : 3, dt); s.near = 0.1;
         tgt.x += Math.sin(yaw) * 0.6; tgt.z += Math.cos(yaw) * 0.6; tgt.y += 0.10; cam.up.copy(up); cam.lookAt(tgt); s.roll = damp(s.roll, THREE.MathUtils.clamp((st.accelG ? st.accelG[0] : 0) * -0.010, -0.02, 0.02), 4, dt); cam.rotateZ(s.roll);
       } else {
         const inside = s.view === 'cockpit'; s.orbit = THREE.MathUtils.clamp(s.orbit + look.x, -1.9, 1.9); look.x = 0; s.pitch = THREE.MathUtils.clamp(s.pitch + look.y, -0.5, 0.6); look.y = 0; if (look.idle > 1.2) { s.orbit = damp(s.orbit, 0, 4, dt); s.pitch = damp(s.pitch, 0, 4, dt); }
         const steer = st.wheels[0].steer || 0; v.set(inside ? 0.37 : 0, inside ? 1.02 : 0.98, inside ? -0.30 : 0.55); if (inside && st.accelG) { v.z -= THREE.MathUtils.clamp(st.accelG[1], -1, 1) * 0.02; v.x -= THREE.MathUtils.clamp(st.accelG[0], -1, 1) * 0.018; }
-        cam.position.copy(v).applyQuaternion(q).add(root.position); e.set((inside ? -0.075 : -0.02) + s.pitch, Math.PI + (inside ? steer * 0.35 : 0) - s.orbit + (lookBack ? Math.PI : 0), 0, 'YXZ'); cam.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(e)); s.fov = damp(s.init ? s.fov : 62, 62 + Math.min(12, speed * 0.16), 3, dt);
+        cam.position.copy(v).applyQuaternion(q).add(root.position); e.set((inside ? -0.075 : -0.02) + s.pitch, Math.PI + (inside ? steer * 0.35 : 0) - s.orbit + (lookBack ? Math.PI : 0), 0, 'YXZ'); cam.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(e)); s.fov = damp(s.init ? s.fov : 62, 62 + Math.min(12, speed * 0.16) + (st.boost || 0) * 10, 3, dt);
       }
       // road shake: tiny, only what the suspension does not swallow
-      let rough = 0; for (const w of st.wheels) rough += w.contact ? (ROUGH[w.surface] ?? 0.3) : 0; rough = (rough / 4) * Math.min(1, speed / 32); s.kick = damp(s.kick, 0, 5, dt); const a = rough * 0.0042 + s.kick * 0.03, n = (k, w) => fbm2(s.t * w + k * 17.3, k * 3.1, 2, k) * 2 - 1;
+      let rough = 0; for (const w of st.wheels) rough += w.contact ? (ROUGH[w.surface] ?? 0.3) : 0; rough = (rough / 4) * Math.min(1, speed / 32); s.kick = damp(s.kick, 0, 5, dt); const a = rough * 0.0042 + s.kick * 0.03 + (st.boost || 0) * 0.0022, n = (k, w) => fbm2(s.t * w + k * 17.3, k * 3.1, 2, k) * 2 - 1;
       cam.rotateX(n(1, 11) * a); cam.rotateY(n(2, 9) * a * 0.7); cam.rotateZ(n(3, 7) * a * 0.6);
       cam.fov = s.fov; s.init = true; cam.updateMatrixWorld(); return cam;
     },
     /** free orbit around the car */
     show(dt, root, look, { min = 2.6, max = 14 } = {}) {
       const o = orbit; if (look) { const k = 1 - Math.exp(-7 * dt); o.vYaw += (-look.x * 1.4 - o.vYaw) * k; o.vPitch += (look.y * 1.4 - o.vPitch) * k; /* the same turn at every frame rate */ if (look.x || look.y) o.hold = 3; look.x = look.y = 0; o.dist = THREE.MathUtils.clamp(o.dist * (1 + look.zoom * 0.07), min, max); look.zoom = 0; }
-      o.hold = Math.max(0, (o.hold || 0) - dt); o.yaw += o.vYaw + (o.hold ? 0 : o.auto * dt); o.pitch = THREE.MathUtils.clamp(o.pitch + o.vPitch, -0.06, 1.3);
+      o.hold = Math.max(0, (o.hold || 0) - dt); if (o.sway) o.phase = (o.phase || 0) + dt * 0.1; o.yaw += o.vYaw + (o.hold ? 0 : o.auto * dt * (o.sway ? Math.cos(o.phase) : 1)); o.pitch = THREE.MathUtils.clamp(o.pitch + o.vPitch, -0.06, 1.3);
       root.getWorldPosition(tgt); tgt.add(o.target); const cp = Math.cos(o.pitch); v.set(tgt.x + Math.sin(o.yaw) * cp * o.dist, tgt.y + Math.sin(o.pitch) * o.dist, tgt.z + Math.cos(o.yaw) * cp * o.dist);
-      // shift moves the car out of the middle to make room for text. Afterwards trunks pull the camera in and slopes lift it.
-      const sx = Math.cos(o.yaw) * (o.shift || 0), sz = -Math.sin(o.yaw) * (o.shift || 0); v.x += sx; v.z += sz; tgt.x += sx; tgt.z += sz; const free = world.collideCamera?.(tgt, v) ?? 1; if (free < 1) v.lerp(tgt, 1 - free);
+      // shift moves the car out of the middle to make room for text, drop lifts it above the cards of the menu. Afterwards trunks pull the camera in and slopes lift it.
+      const aside = (o.shift || 0) * THREE.MathUtils.clamp((cam.aspect - 0.5) / 0.8, 0, 1), sx = Math.cos(o.yaw) * aside, sz = -Math.sin(o.yaw) * aside; /* upright phones have no room beside the text */ v.x += sx; v.z += sz; tgt.x += sx; tgt.z += sz; tgt.y -= o.drop || 0; const free = world.collideCamera?.(tgt, v) ?? 1; if (free < 1) v.lerp(tgt, 1 - free);
       const g = Math.max(floor(v.x, v.z) + 0.32, floor((v.x + tgt.x) / 2, (v.z + tgt.z) / 2) + 0.12); o.lift = Math.max(g - v.y, damp(o.lift || 0, Math.max(0, g - v.y), 4, dt)); v.y += Math.max(0, o.lift); cam.position.copy(v); cam.up.copy(up); cam.lookAt(tgt); cam.rotateZ(o.roll); cam.fov = damp(cam.fov, o.fov, 5, dt); cam.updateMatrixWorld(); return cam;
     },
   };

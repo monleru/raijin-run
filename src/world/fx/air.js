@@ -1,5 +1,6 @@
 // What floats in the air: dust and midges where the sun gets in, fireflies near water. No state, places come from the world grid.
 import { airMesh, dotGeometry, v } from './common.js';
+import { TOWN } from '../layout/town.js';
 
 const MOTES = 1800, MIDGES = 160, FIREFLIES = 220;
 
@@ -23,7 +24,7 @@ void main(){
     d=distance(p,uCam); Air air=airAt(p); float sun=sunAt(p,air.sun), mu=dot(normalize(p-uCam),uSunDir), lit=smoothstep(.10,.4,air.sun); if(lit<=0.) return; const float size=.0024; w=max(size,uPixel*d*1.1); float cover=min(1.,sq(size/w)*3.);
     vGlow=vec4(uSunCol*sun*(phaseHG(mu,.6)*1.4+.04)*cover,cover*.75)*uMidges*lit*smoothstep(.6,1.6,d)*smoothstep(R,R*.7,distance(at,uCam.xz)); vMist=mistTo(p,air);
   } else { if(uFlies<=0.) return; // slow curves low above grass and water, all of one bank blink nearly together
-    const float R=24.; vec2 at=mod(h.xy*2.*R-uCam.xz+R,2.*R)-R+uCam.xz; vec4 m=textureLod(tMap,(at-uMapRect.xy)/uMapRect.zw,2.); if(k.y>(.85+m.g*5.)*(1.-.85*m.b)) return;
+    const float R=24.; vec2 at=mod(h.xy*2.*R-uCam.xz+R,2.*R)-R+uCam.xz; vec4 m=textureLod(tMap,(at-uMapRect.xy)/uMapRect.zw,2.); if(k.y>(.85+m.g*5.)*(1.-.85*m.b)) return; if(all(greaterThan(at,vec2(${TOWN[0].toFixed(1)},${TOWN[1].toFixed(1)})))&&all(lessThan(at,vec2(${TOWN[2].toFixed(1)},${TOWN[3].toFixed(1)})))) return; // none between the houses
     float s=t*.21+k.z*50.; vec3 move=vec3(sin(s)+.5*sin(s*2.3+k.x*9.),.45*sin(s*1.7+k.y*20.)+.2*sin(s*3.9),cos(s*.9)+.5*sin(s*1.9+4.))*1.5; p=vec3(at.x,0.,at.y)+move; p.y+=max(groundHeight(p.xz),groundHeight(at))+.62+1.2*k.x;
     d=distance(p,uCam); float beat=fract(t/3.1+dot(at,vec2(.011,.017))+k.x*.13), glow=smoothstep(0.,.16,beat)*smoothstep(.62,.26,beat)*smoothstep(R,R*.6,distance(at,uCam.xz)); if(glow<=0.) return;
     w=max(.0045,uPixel*d*1.5); vGlow.rgb=vec3(.42,1.,.07)*uFlies*glow*mix(.35,1.,k.x)*min(1.,sq(.0045/w)*3.5)*2.2; vMist=mistTo(p,airAt(p));
