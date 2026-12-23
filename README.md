@@ -6,7 +6,7 @@ Drift an open sports car through a neon Japanese town at night, in the browser.
 
 [![RAIJIN RUN: a red car slides through a wet street full of neon signs](docs/media/preview.webp)](https://claude.ai/artifact/QkHknuBhEr6DG6GBiKhBsK)
 
-[Download the trailer with sound](https://github.com/monleru/raijin-run/raw/main/docs/media/trailer.mp4) (9 MB), 20 seconds, filmed from the real game.
+Trailer with sound: [on X](https://x.com/Monleru/status/2135876983376720282) or [as a file](https://github.com/monleru/raijin-run/raw/main/docs/media/trailer.mp4) (9 MB). 20 seconds, filmed from the real game.
 
 Every mesh, texture and sound is made in code, and the whole game is one HTML file.
 
